@@ -1,0 +1,29 @@
+# Template: copy to .github/workflows/validate.yml in the `jmc-academics` repository.
+# Check that the action versions below are still current before relying on them.
+name: validate
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Rust tests
+        run: cargo test --workspace
+      - name: Sample content must validate
+        run: cargo run --release -p jmc-cli -- validate samples/content
+      - name: Invalid samples must be rejected
+        run: |
+          if cargo run --release -p jmc-cli -- validate samples/invalid; then
+            echo "samples/invalid unexpectedly passed"; exit 1
+          fi
+
+# The content repository (`jmc-academic-content`) needs its own workflow that
+# obtains the `jmc` tool (build it from this repo, or download a release) and runs:
+#   jmc validate .
+# on every push and pull request. Set that up in Step 10.
