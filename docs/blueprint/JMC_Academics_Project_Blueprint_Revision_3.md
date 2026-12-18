@@ -1,4 +1,4 @@
-# JMC Academics --- Project Vision, Architecture and Publishing Blueprint
+> # JMC Academics --- Project Vision, Architecture and Publishing Blueprint
 
 **Document purpose:** A durable reference for the decisions,
 architecture, workflows, and implementation direction discussed for the
