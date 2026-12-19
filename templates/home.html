@@ -1,0 +1,11 @@
+<div class="home container">
+  <h1>{{heading}}</h1>
+  <p class="lead">{{tagline}}</p>
+  <form class="search-form" action="/search/" method="get" role="search" aria-label="Library search">
+    <label for="home-search">Search notes, tutorials, and topics</label>
+    <input id="home-search" type="search" name="q" placeholder="e.g. differentiation">
+    <button class="button" type="submit">Search</button>
+  </form>
+  <p><a class="button" href="/library/">Browse the library</a></p>
+  {{start_here}}
+</div>

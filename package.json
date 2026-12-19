@@ -1,0 +1,14 @@
+{
+  "name": "jmc-academics-build-tools",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Build-time JavaScript dependencies for JMC Academics (KaTeX renderer used by jmc-render)",
+  "license": "MIT",
+  "scripts": {
+    "preview": "node scripts/serve.mjs dist 4173 --open"
+  },
+  "dependencies": {
+    "katex": "^0.19.1",
+    "mathjax-full": "^3.2.1"
+  }
+}

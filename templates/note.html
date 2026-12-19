@@ -1,0 +1,17 @@
+<div class="note-layout">
+  <header class="note-header">
+    <p class="print-only print-header">{{resource_type_label}} · {{canonical}}</p>
+    <nav class="breadcrumb" aria-label="Breadcrumb">{{breadcrumb}}</nav>
+    <h1>{{title}}</h1>
+    <p class="meta">{{meta}}</p>
+    <p class="actions"><button type="button" class="button print-button" data-print hidden>Download PDF</button></p>
+  </header>
+  <aside class="note-aside" aria-label="On this page">{{toc}}</aside>
+  <div class="note-content">
+    <div class="prose">
+{{fragment}}
+    </div>
+    {{related}}
+    {{pager}}
+  </div>
+</div>

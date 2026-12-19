@@ -1,0 +1,16 @@
+[package]
+name = "jmc-validate"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Content validation rules for JMC Academics: front matter, IDs, quizzes, links, images"
+
+[dependencies]
+comrak.workspace = true
+jsonschema.workspace = true
+jmc-models = { path = "../jmc-models" }
+jmc-render = { path = "../jmc-render" }
+serde.workspace = true
+serde_json.workspace = true
+walkdir = "2"
+yaml_serde.workspace = true

@@ -45,3 +45,7 @@ MdLab's front end (it typesets from `math_segments` with KaTeX), its export modu
 - **Callouts rewrite HTML text.** It works for simple cases but is fragile with nested content. If the new blocks hit its limits, move the transform to the Markdown tree stage; do that inside `jmc-render` only.
 - **Behaviour drift.** The golden outputs in step 1 are what protect you. Do not skip them.
 - **Build-time KaTeX** is not proven yet. Step 4 and Step 8 must confirm a working way to run it before you depend on it.
+
+## 6. Status (19 December 2026)
+
+MdLab is switched: `MdLab/src-tauri/Cargo.toml` and `mdlab-content/Cargo.toml` depend on `../jmc-academics/crates/jmc-render`, and `MdLab/src-tauri/crates/mdlab-render` has been removed. Editor/preview HTML for all 8 published real notes was byte-identical before and after the switch; the only intentional MdLab golden update was removing the metadata card from the `publishing()` preset. MdLab's Rust checks (`fmt`, `clippy`, `test`, `build`) and frontend tests/build pass. MdLab's standalone GitHub release workflow will need a sibling `jmc-academics` checkout or step 6's git-tag dependency.

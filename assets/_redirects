@@ -1,0 +1,17 @@
+# Redirect rules for static hosts that read _redirects (Netlify, Cloudflare Pages).
+# Source of truth: docs/old-site-migration.md section 5. Each rule is:
+#   <from>  <to>  [status]
+/notes/algebra/*          /notes/mathematics/algebra/:splat          301
+/notes/calculus/*         /notes/mathematics/calculus/:splat         301
+/notes/discrete/*         /notes/mathematics/discrete/:splat         301
+/notes/trigonometry/*     /notes/mathematics/trigonometry/:splat     301
+/tutorials/algebra/*      /tutorials/mathematics/algebra/:splat      301
+/tutorials/calculus/*     /tutorials/mathematics/calculus/:splat     301
+/tutorials/discrete/*     /tutorials/mathematics/discrete/:splat     301
+/tutorials/trigonometry/* /tutorials/mathematics/trigonometry/:splat 301
+/auth        /   301
+/dashboard   /   301
+/admin/*     /   301
+/quiz/*      /library   302
+/courses     /library   302
+/courses/*   /library   302
