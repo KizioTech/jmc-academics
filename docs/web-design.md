@@ -1,24 +1,24 @@
-# Web design: minimal
+# Web design: navy academic
 
-**Status: v0.2 (19 December 2026).** The implemented spec for Step 9 of `START-HERE.md`. It uses **full pre-rendered pages** (open item 6, decided 19 December 2026): plain HTML templates, one CSS file, one small JS file, and no front-end build step. Design decisions A–F are settled in section 11.
+**Status: v0.3 (19 December 2026).** The implemented spec for Step 9 of `START-HERE.md`, refreshed with the navy/blue JMC Academics identity and open-book logo. It uses **full pre-rendered pages** (open item 6, decided 19 December 2026): plain HTML templates, one CSS file, one small JS file, and no front-end build step. Design decisions A-F are settled in section 11.
 
 The goal is a site that does one job: let a student read, find, and print mathematics, quickly, on a cheap phone, at 3 a.m.
 
 ## 1. Principles
 
-1. **Reading first.** One column of text. Nothing competes with the maths.
+1. **Reading first.** One column of text inside a calm card. Nothing competes with the maths.
 2. **Plain HTML works.** Reading, navigation, and printing need no JavaScript. Search and the PDF button are enhancements.
 3. **No third-party requests.** No CDN, no web fonts, no analytics, no embeds. Every file comes from the site itself. This is what makes later offline use possible.
-4. **Light, fast, boring.** One CSS file, one small JS file, system fonts, almost no images in the chrome.
-5. **Nothing half-finished is shown.** No empty pages, no dead menu items, no "coming soon" (blueprint 19.11).
+4. **Light and fast.** One CSS file, one small JS file, system fonts, an inline SVG brand mark and homepage illustration, and no bitmap images in the chrome.
+5. **Nothing half-finished is shown.** No empty pages, no dead menu items, no "coming soon" (blueprint 19.11). Only Phase 1 features appear: no quizzes, bookmarks, progress, accounts, or offline controls.
 6. **Do not copy the old UI.** Start from content, not from the previous look.
 
 ## 2. Pages
 
 | Page | URL | Source | Notes |
 | :-- | :-- | :-- | :-- |
-| Home | `/` | template | Name, one sentence, search box, link to Library, first four resources in library order ("Start here") |
-| Library | `/library/` | generated from manifest | Subjects, then topics, then resources in `order` |
+| Home | `/` | template | Navy-branded hero card: eyebrow, name and tagline, search box, link to Library, and an inline subject illustration; then "Start here" with the first four resources as cards in library order |
+| Library | `/library/` | generated from manifest | Subject banner (icon, name, resource and topic counts), topic panels, then resource cards in `order` |
 | Note | `/notes/<subject>/<topic>/<slug>/` | content file | `resource_type: notes`, `worked_examples`, `reference` (see 2.1) |
 | Tutorial | `/tutorials/<subject>/<topic>/<slug>/` | content file | `resource_type: tutorial` |
 | Search | `/search/` | template plus `search-index.json` | Works with `?q=`; shows no-JS message without JavaScript |
@@ -37,34 +37,34 @@ Only `notes` and `tutorial` have agreed URLs. For Phase 1:
 
 ## 3. Layout
 
-Single column, centred (notes gain a right-hand TOC column at wide widths).
+Card-based layouts centred on a pale blue-grey canvas. Notes become a three-column reading workspace at wide widths.
 
 | Element | Rule |
 | :--- | :--- |
-| Reading width | Container width `min(100% - 2rem, 70ch)`, centred. At `1000px` and wider a note uses a grid inside `min(100% - 2rem, 86rem)`: content max `70ch` plus a `15rem` TOC column |
-| Header | Site name on the left; links to Library, Search, and About (About only when `pages/about.md` exists); a search form labelled "Site search" on the right. Wraps onto more lines on narrow screens; no hamburger menu |
-| Footer | Links to About, Privacy, Terms, and Contact only when the matching page exists; link to the source repository (`source_url`); copyright and "content licence: decision pending" line |
-| Table of contents | At the top of a note, collapsed inside `<details>` (summary "On this page") on phones; in the sticky `15rem` side column at `1000px` and wider, where `site.js` opens it by default. Native toggle always works; without JavaScript it starts closed |
-| Breadcrumb | `Library / Subject / Topic` above the title (Library is the link) |
+| Reading width | Shared container `min(100% - 2rem, 70ch)` for static pages; home and library `min(100% - 2rem, 76rem)`; search and 404 `min(100% - 2rem, 54rem)`. At `1000px` and wider a note uses a grid inside `min(100% - 2rem, 76rem)`: sticky TOC `13rem` on the left and content up to `70ch`. At `1200px` and wider it adds a sticky `15rem` related-resources column on the right inside `min(100% - 2rem, 82rem)` |
+| Header | Deep navy bar: inline open-book mark and "JMC Academics" on the left; links to Home, Library, Search, and About (About only when `pages/about.md` exists); cream-accented search pill labelled "Site search" on the right. Wraps onto a second line on narrow screens (the pill appears from `52rem`); no hamburger menu |
+| Footer | Dark navy block with brand mark, name, short tagline; links to About, Privacy, Terms, and Contact only when the matching page exists; the source repository link (`source_url`); copyright and "content licence: decision pending" line |
+| Table of contents | At the top of a note, collapsed inside `<details>` (summary "On this page") on phones and narrower screens; in the sticky `13rem` left column at `1000px` and wider, where `site.js` opens it by default. On mobile/tablet it sits between the title card and the body. Native toggle always works; without JavaScript it starts closed |
+| Breadcrumb | `Library / Subject / Topic` at the top of the note title card (Library is the link) |
+| Related resources | In the sticky right column from `1200px`; below the body in the content column at `1000-1199px`; after the pager on narrower screens |
 | Spacing | One scale: `0.25, 0.5, 1, 1.5, 2, 3` rem |
 
-There are no cards, hero images, carousels, sliders, or animations. There is no JavaScript menu.
+Cards (white in light mode, raised dark blue in dark mode) hold resource entries, topic groups, note headers and bodies, the TOC, related lists, panels, and the home "Start here" list. There are no carousels, sliders, bitmap hero images, JavaScript menus, or decorative animations; only brief colour, shadow, and small-translate transitions on hover, disabled under `prefers-reduced-motion`.
 
 ## 4. Note page template
 
-Top to bottom:
+Top to bottom (DOM order; wide screens place the sidebars in columns):
 
 1. Skip link ("Skip to content", focuses `<main id="main" tabindex="-1">`)
 2. Header
-3. Breadcrumb
+3. Breadcrumb, inside the title card
 4. `<h1>` from the front matter title
 5. Meta line: resource type, academic level (if set), author name
 6. **Download PDF** button (`hidden` attribute; `site.js` reveals it and wires `window.print()`)
-7. Table of contents (in `<aside class="note-aside" aria-label="On this page">`; the side column at wide widths)
-8. Body (the rendered fragment inside `.prose`)
-9. Related resources (from `related`), if any
-10. Previous / next in the same subject and topic, from library order
-11. Footer
+7. Table of contents (in `<aside class="note-aside" aria-label="On this page">`; collapsible card on small screens, left column at wide widths)
+8. Body card (the rendered fragment inside `.prose`), with previous / next cards below it in library order for the same subject and topic
+9. Related resources (from `related`), if any (right column at wide widths, otherwise below the body)
+10. Footer
 
 The body never contains an H1 (syntax rule), so the template's `<h1>` is the only one on the page.
 
@@ -72,22 +72,33 @@ The body never contains an H1 (syntax rule), so the template's `<h1>` is the onl
 
 **Type**
 
-- System fonts only: `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif` for text; `ui-monospace, Menlo, Consolas, monospace` for code. Maths uses KaTeX's own fonts, hosted locally.
-- Base size `1.125rem` (18px) on phones, `1.0625rem` on screens at least `1000px`; line height `1.6`; headings line height `1.25`.
-- Scale (ratio about 1.25): body, `h3` 1.25x, `h2` 1.56x, `h1` 1.95x.
+- System fonts only: `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif` for body text; `"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif` for display headings; `ui-monospace, Menlo, Consolas, monospace` for code. Maths uses KaTeX's own fonts, hosted locally. No web fonts are downloaded.
+- Base size `1.0625rem` (17px); line height `1.6`; heading line height `1.2`. Page `h1` is `clamp(1.9rem, 4vw, 2.55rem)`; the home hero headline is `clamp(2.1rem, 5vw, 3.35rem)`.
+- Scale: body, `h3` 1.25x, `h2` 1.56x, `h1` fluid; all headings use the serif display stack, body text uses the sans stack.
 
 **Colour.** Two themes selected by `prefers-color-scheme`; no toggle in Phase 1. Defined once as CSS custom properties.
 
-| Token | Light | Dark |
-| :-- | :-- | :-- |
-| `--bg` | `#ffffff` | `#111418` |
-| `--text` | `#1a1a1a` | `#e6e6e6` |
-| `--muted` | `#555555` | `#a0a8b0` |
-| `--border` | `#d9d9d9` | `#2c3238` |
-| `--accent` (links, focus) | `#1d4ed8` | `#8ab4ff` |
-| `--surface` (code, callout fill) | `#f5f6f8` | `#1a1f25` |
+| Token | Light | Dark | Use |
+| :-- | :-- | :-- | :-- |
+| `--bg` | `#f2f6fb` | `#0b1522` | page canvas |
+| `--card` | `#ffffff` | `#122235` | cards, panels |
+| `--card-soft` | `#f7faff` | `#162a41` | inset cards, related cards |
+| `--text` | `#1a2a3e` | `#e6eef8` | body text |
+| `--heading` | `#102a46` | `#f3f8ff` | headings |
+| `--muted` | `#53647a` | `#a7bbd2` | meta and secondary text |
+| `--border` | `#dbe4ef` | `#253c56` | card and divider borders |
+| `--accent` | `#185a9b` | `#8abcf3` | links, focus, icons |
+| `--accent-strong` | `#0f4275` | `#b4d4f8` | hover and brand emphasis |
+| `--primary` | `#1c5fa0` | `#2f6fb7` | primary buttons, next-pager card |
+| `--primary-hover` | `#154b80` | `#275e9f` | primary hover |
+| `--navy` / `--cream` | `#0f2a4a` / `#f6ecd2` | same | header, logo, accents |
+| `--footer-bg` | `#0b2037` | same | footer |
+| `--surface` | `#eef4fb` | `#182c44` | code blocks, icon tiles, hover fills |
+| `--chip-bg` / `--chip-text` | `#e8f1fb` / `#184e86` | `#1a3a5c` / `#b9d9fb` | resource type badges |
 
-Verified 19 December 2026 against **WCAG AA** (4.5:1 for text) for every text/background pairing in both themes: minimum light ratio 4.64:1, minimum dark ratio 6.89:1. **Links** are underlined. **Focus** is a 3px solid accent outline with 2px offset via `:focus-visible`, never removed on interactive elements.
+Header text is `#f4f8fd` on `--navy` (12+:1) and the header search placeholder is `#c9d8ea` on the translucent field (7.7+:1). Footer text is `#d6e3f1` (12.6+:1) and footer muted text is `#b9cbe0` (9.9+:1) on `--footer-bg`. Search-field placeholders use `#62748a` on white in light mode and `#93a8c0` on card in dark mode.
+
+Verified 19 December 2026 against **WCAG AA** (4.5:1 for text) for every text/background pairing in both themes, including callout labels and bodies: minimum light ratio 4.79:1 (search placeholder `#62748a` on white), minimum dark ratio 5.15:1 (white on primary button `#2f6fb7`). **Prose links** are underlined; navigation and card links rely on layout, icons, and hover underline. **Focus** is a 3px solid accent outline with 2px offset via `:focus-visible`, never removed; on navy surfaces (header and footer) the outline switches to cream for contrast.
 
 ## 6. Components
 
@@ -95,18 +106,18 @@ Verified 19 December 2026 against **WCAG AA** (4.5:1 for text) for every text/ba
 
 A callout is a box with a **text label** and a coloured left border. Colour is never the only signal.
 
-| Callout | Label | Border hue | Behaviour |
+| Callout | Label | Accent hue | Behaviour |
 | :-- | :-- | :-- | :-- |
 | `DEFINITION` | Definition | blue | Always open |
 | `THEOREM` | Theorem | purple | Always open |
 | `PROOF` | Proof | grey | Always open; ends with a small square mark |
-| `EXAMPLE` | Example | green | Always open |
+| `EXAMPLE` | Example | brick red | Always open |
 | `QUESTION` | Question | amber | Always open |
 | `SOLUTION` | Solution | grey | Collapsed `<details>` when directly after `QUESTION`; summary text "Show solution". Otherwise open |
-| `NOTE` `TIP` `INFO` | Note / Tip / Info | blue | Always open |
+| `NOTE` `TIP` `INFO` | Note / Tip / Info | blue / green / teal | Always open |
 | `IMPORTANT` `WARNING` `CAUTION` | Important / Warning / Caution | amber or red | Always open |
 
-Titles after the tag appear next to the label. The `QUESTION` and `SOLUTION` pair uses native `<details>` and needs no JavaScript.
+Titles after the tag appear next to the label. Callouts are tinted, rounded boxes with a 4px coloured left border; the text badge and dot always name the type. The `QUESTION` and `SOLUTION` pair uses native `<details>` and needs no JavaScript.
 
 ### 6.2 Maths
 
@@ -123,7 +134,7 @@ Titles after the tag appear next to the label. The `QUESTION` and `SOLUTION` pai
 
 ### 6.4 Buttons
 
-Button controls are **Download PDF** and the search submit buttons; "Browse the library" is a link styled like a button. All use the bordered `.button` style with `min-height: 44px`.
+Button controls are **Download PDF** and the search submit buttons; "Browse the library" is a link styled like a button. All use the bordered `.button` style with `min-height: 44px`; primary actions (search, Download PDF, next lesson) use the blue `--primary` fill, while the header search submit is a round cream button on the navy bar. Resource cards, related cards, and pager links are whole-card links with at least 44px height.
 
 ## 7. Search
 
@@ -139,15 +150,15 @@ Button controls are **Download PDF** and the search submit buttons; "Browse the 
 
 Phase 1 PDF export is the browser's print function (blueprint 9.4). The **Download PDF** button calls `window.print()` and is hidden when JavaScript is off. The print stylesheet:
 
-- Hides the skip link, header, footer, TOC, breadcrumb, actions/print button, related list, previous/next, search form/status/results, and `<noscript>`.
-- Sets `@page { margin: 2cm }`, black text on white, and body `11pt`; `.note-layout`/`.container` become full-width blocks.
+- Hides the skip link, header, footer, TOC, breadcrumb, actions/print button, related list, previous/next, search form/status/results, homepage hero art, and `<noscript>`.
+- Sets `@page { margin: 2cm }`, black text on white, and body `11pt`; `.note-layout`/`.container` become full-width blocks, and note cards lose their background, border, shadow, radius, and padding so the maths prints as one clean column.
 - Prints a small `.print-only` line (`<resource type> · <canonical URL>`) above the title on note pages, alongside the title, meta line, and body.
 - Avoids page breaks inside `.katex-display`, `.callout`, `pre`, `table`, `figure`, `img`, `blockquote`, and `tr`; keeps headings with the following content (`break-after: avoid`); keeps orphans/widows at 3.
 - Makes `.katex-display`, `pre`, `table`, and `.table-scroll` overflow visible in print.
 - Shows link addresses for external links only (`a[href^="http"]::after`), not internal ones.
 - **Solutions:** expanded in the printout (a PDF of a note is a reference copy). `site.js` listens for `beforeprint` and opens every closed `<details>`, remembering which ones it opened, then closes those same ones on `afterprint`. Already-open details stay open. Without JavaScript, solutions print in their on-screen state (collapsed).
 
-**Verified 19 December 2026:** `window.print` called once via stub; solutions closed→opened on `beforeprint`→restored on `afterprint`; sample PDF 2 pages / 50,842 bytes; real `trigonometric-functions` PDF 29 pages / 353,266 bytes, with title, canonical URL, and selectable text preserved. One real aligned display equation measured 11px wider than the print content box (`scrollWidth 639` vs `628`) but is visually unclipped in the rasterised PDF page.
+**Verified 19 December 2026:** `window.print` called once via stub; solutions closed→opened on `beforeprint`→restored on `afterprint`; sample PDF 2 pages / 50,842 bytes; real `trigonometric-functions` PDF 29 pages / 353,266 bytes, with title, canonical URL, and selectable text preserved. One real aligned display equation measured 11px wider than the print content box (`scrollWidth 639` vs `628`) but is visually unclipped in the rasterised PDF page. Re-checked after the visual refresh: print emulation hides the header, footer, TOC, related list, pager, and actions; card borders and backgrounds reset; a `transcendental-functions` print-to-PDF is 2 pages / 108,237 bytes (`docs/acceptance-checks.md`).
 
 **Known risk:** printing from an Android WebView may not work and has not been tested on a real device yet. The fallback is build-generated PDFs (roadmap M9).
 
@@ -157,10 +168,10 @@ Phase 1 PDF export is the browser's print function (blueprint 9.4). The **Downlo
 
 - Semantic landmarks: `header`, `nav`, `main`, `footer`, with distinct labels where needed (main nav "Main", site search "Site search", page search "Library search", TOC, breadcrumb, pager, footer). One `h1` per page. No skipped heading levels in content.
 - Skip link first in the tab order; it targets `<main id="main" tabindex="-1">`.
-- All interactive elements usable by keyboard with visible focus. Global `:focus-visible` outline is 3px solid `--accent` with 2px offset; `.katex-display` and `.table-scroll` carry static `tabindex="0"` and their own visible focus outline, with no JavaScript scroll-region scanning. Touch targets are at least 44px.
+- All interactive elements usable by keyboard with visible focus. Global `:focus-visible` outline is 3px solid `--accent` with 2px offset, switching to `--cream` on navy header/footer surfaces; `.katex-display` and `.table-scroll` carry static `tabindex="0"` and their own visible focus outline, with no JavaScript scroll-region scanning. Touch targets are at least 44px.
 - Maths includes MathML output so screen readers can read it. *(Manual screen-reader spot-check still pending.)*
 - Language set on `<html lang>` from front matter for notes/tutorials (templates use `en`).
-- Respect `prefers-reduced-motion`; there are no animations to disable.
+- Respect `prefers-reduced-motion`: page scrolling becomes instant and all hover/focus transitions are disabled. There are no decorative animations.
 - Zoom to 200% without losing content or needing sideways scrolling (checked at the equivalent 640 CSS px viewport across all 12 real pages).
 - Performance: under `@media screen`, `.prose > *` uses `content-visibility: auto; contain-intrinsic-size: auto 5rem` to skip off-screen note blocks; print overrides this to `content-visibility: visible`. On `trigonometric-functions` this measured CLS 0.0414 (one initial shift, none while scrolling), with deep anchors and late display-equation focus working.
 
@@ -168,19 +179,19 @@ Phase 1 PDF export is the browser's print function (blueprint 9.4). The **Downlo
 
 | Item | Limit | Measured on real content (19 Dec 2026) |
 | :-- | :-- | :-- |
-| HTML of a note, gzip | 100 KB | Largest 63.18 KB gz (`trigonometric-functions`, 1,379.0 KB raw); next 54.79 KB (`counting-techniques`), 28.81 KB (`exponential-and-logarithmic-functions`) |
-| Site CSS, gzip | 30 KB | 3.73 KB gz (14.77 KB raw) |
+| HTML of a note, gzip | 100 KB | Largest 64.03 KB gz (`trigonometric-functions`, 1,381.8 KB raw); next 55.63 KB (`counting-techniques`), 29.64 KB (`exponential-and-logarithmic-functions`) |
+| Site CSS, gzip | 30 KB | 6.83 KB gz (31.75 KB raw) |
 | Site JS, gzip | 30 KB | 2.17 KB gz (7.09 KB raw) |
 | KaTeX CSS, gzip | 30 KB | 3.54 KB gz (24.21 KB raw) |
 | Any single image, raw | 200 KB | Largest 193.54 KB (`permutations.png`, 198,190 bytes after processing) |
 | Single SVG, raw | 110 KB | Largest 101.25 KB (`complementstreetmap2.svg`, 103,675 bytes) |
 | One KaTeX font, raw | 30 KB | Largest 27.42 KB (`KaTeX_AMS-Regular.woff2`, 28,076 bytes) |
 | All KaTeX fonts, raw total | 300 KB | 253.70 KB (259,792 bytes, 20 woff2 files) |
-| Third-party requests | 0 | 0 external requests in the browser network audit (69 requests / 13 page loads) |
+| Third-party requests | 0 | 0 external requests in the browser network audits before and after the redesign |
 
 Search index target (not enforced by the build): under 100 KB raw; real content measures 7.78 KB raw / 1.65 KB gzip. `jmc build` fails when any page, stylesheet, script, KaTeX file, image, or SVG exceeds its enforced budget. HTML/CSS/JS/KaTeX CSS are measured gzip-compressed; images, SVGs, and fonts are measured raw.
 
-**Lighthouse mobile (fresh final build, 19 December 2026):** home 99/100/100/100, library 100/100/100/100, `trigonometric-functions` 92/100/100/100, `counting-techniques` 92/100/100/100 (performance/accessibility/best-practices/SEO). FCP/LCP 0.8–1.3s, CLS 0–0.046, 8–116 KiB transferred. Performance varies between runs (one earlier counting run scored 89).
+**Lighthouse mobile (redesigned final build, 19 December 2026):** home 97/100/100/100, library 99/100/100/100, `trigonometric-functions` 91/100/100/100 (performance/accessibility/best-practices/SEO). FCP/LCP 0.8-1.3s, TBT 130-360ms, CLS 0, 12-120 KiB transferred over 3-6 requests. Performance varies between runs.
 
 **Targets**
 
@@ -202,11 +213,13 @@ templates/
 assets/
   site.css        everything, including content-visibility and @media print
   site.js         search, PDF button, print handlers, wide TOC opening (2.17 KB gz)
+  logo.svg        full square navy/cream JMC Academics lockup (repository brand asset)
+  logo-mark.svg   open-book mark embedded inline in header/footer and used for the favicon
   _redirects      redirect rules copied to dist/_redirects
   katex/          katex.min.css and fonts/*.woff2 (20 files)
 ```
 
-Templates, CSS, JS, KaTeX assets, and `_redirects` are embedded in the `jmc` binary. The templates are plain HTML with placeholders filled in by `jmc build`. There is no front-end build step and no runtime framework.
+Templates, CSS, JS, the logo mark, KaTeX assets, and `_redirects` are embedded in the `jmc` binary. The full `assets/logo.svg` lockup is kept in the repository for external use and is not requested by the site itself. The templates are plain HTML with placeholders filled in by `jmc build`. There is no front-end build step and no runtime framework.
 
 ## 11. Design decisions (settled 19 December 2026)
 
@@ -216,5 +229,5 @@ Templates, CSS, JS, KaTeX assets, and `_redirects` are embedded in the `jmc` bin
 | B | What to do with `quiz` blocks in Phase 1 | Validate them but omit them from all built output until quizzes work end to end (M8) |
 | C | Print solutions expanded or collapsed | Expanded in print via `beforeprint`/`afterprint`; without JavaScript they print in their native open/closed state |
 | D | Dark mode toggle | No; follow `prefers-color-scheme` |
-| E | Site name, logo, wordmark | Text only: "JMC Academics"; no logo. The favicon is an inline data-SVG in `base.html` (no extra request) |
+| E | Site name, logo, wordmark | Cream open-book mark beside the "JMC Academics" wordmark. The mark is embedded inline from `assets/logo-mark.svg` in the header and footer, and the favicon is an inline data-SVG in `base.html` (no extra request). The full square navy/cream lockup lives in `assets/logo.svg` |
 | F | Language switcher | None; one language per site/page, set on `<html lang>` from front matter |

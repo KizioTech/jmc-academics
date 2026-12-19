@@ -11,6 +11,7 @@ pub const NOT_FOUND_TEMPLATE: &str = include_str!("../../../../templates/404.htm
 
 pub const SITE_CSS: &str = include_str!("../../../../assets/site.css");
 pub const SITE_JS: &str = include_str!("../../../../assets/site.js");
+pub const LOGO_MARK_SVG: &str = include_str!("../../../../assets/logo-mark.svg");
 pub const KATEX_CSS: &str = include_str!("../../../../assets/katex/katex.min.css");
 pub const REDIRECTS: &str = include_str!("../../../../assets/_redirects");
 

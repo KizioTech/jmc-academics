@@ -1,17 +1,21 @@
 <div class="note-layout">
   <header class="note-header">
-    <p class="print-only print-header">{{resource_type_label}} · {{canonical}}</p>
+    <p class="print-only print-header">{{resource_type_label}} &middot; {{canonical}}</p>
     <nav class="breadcrumb" aria-label="Breadcrumb">{{breadcrumb}}</nav>
-    <h1>{{title}}</h1>
-    <p class="meta">{{meta}}</p>
-    <p class="actions"><button type="button" class="button print-button" data-print hidden>Download PDF</button></p>
+    <div class="note-title-row">
+      <div class="note-title-group">
+        <h1>{{title}}</h1>
+        <p class="meta">{{meta}}</p>
+      </div>
+      <p class="actions"><button type="button" class="button print-button" data-print hidden><svg class="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Download PDF</button></p>
+    </div>
   </header>
   <aside class="note-aside" aria-label="On this page">{{toc}}</aside>
   <div class="note-content">
     <div class="prose">
 {{fragment}}
     </div>
-    {{related}}
     {{pager}}
   </div>
+  {{related}}
 </div>

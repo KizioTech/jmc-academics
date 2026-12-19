@@ -24,7 +24,12 @@ Everything needed to build and run the JMC Academics site. Open **START-HERE.md*
 | `package.json`, `package-lock.json` | Build-time Node packages (`katex`, `mathjax-full`) installed with `npm ci` |
 | `ci/validate.yml`, `.github/workflows/validate.yml` | GitHub Actions workflow: installs Node packages, tests the workspace, checks valid/invalid samples, and builds a sample site twice |
 
-**Status (19 December 2026).** The Phase 1 static build is implemented: `jmc validate` checks real content against schemas and content rules; `jmc build` validates, renders Markdown and maths at build time, rewrites links and images, applies the page/asset budgets, and writes full pre-rendered pages plus fragments, manifests, search index, sitemap, robots, and redirects. MdLab now consumes the same `jmc-render` crate through a sibling path dependency. `docs/acceptance-checks.md` records what is verified and what remains manual or pending: live-app preview parity, GitHub CI run and test deployment, migration/cutover, screen-reader and physical low-end device checks.
+**Status (19 December 2026).** The Phase 1 static build is implemented: `jmc validate` checks real content against schemas and content rules; `jmc build` validates, renders Markdown and maths at build time, rewrites links and images, applies the page/asset budgets, and writes full pre-rendered pages plus fragments, manifests, search index, sitemap, robots, and redirects. MdLab now consumes the same `jmc-render` crate through a sibling path dependency. The site uses a navy-and-cream JMC Academics identity (open-book mark, serif display headings, blue accents, card-based home/library/note pages) while staying within Phase 1: no quizzes, bookmarks, progress, accounts, or offline UI. `docs/acceptance-checks.md` records what is verified and what remains manual or pending: live-app preview parity, GitHub CI run and test deployment, migration/cutover, screen-reader and physical low-end device checks.
+
+## Brand assets
+
+- `assets/logo.svg` — full square JMC Academics lockup (navy background, cream monogram and wordmark).
+- `assets/logo-mark.svg` — compact open-book mark used in the site header, footer, and favicon (embedded inline at build time, so no extra request).
 
 ## Previewing the site locally
 

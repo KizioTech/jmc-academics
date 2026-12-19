@@ -1,11 +1,33 @@
 <div class="home container">
-  <h1>{{heading}}</h1>
-  <p class="lead">{{tagline}}</p>
-  <form class="search-form" action="/search/" method="get" role="search" aria-label="Library search">
-    <label for="home-search">Search notes, tutorials, and topics</label>
-    <input id="home-search" type="search" name="q" placeholder="e.g. differentiation">
-    <button class="button" type="submit">Search</button>
-  </form>
-  <p><a class="button" href="/library/">Browse the library</a></p>
+  <section class="home-hero" aria-labelledby="home-heading">
+    <div class="hero-copy">
+      <p class="eyebrow">Free mathematics library</p>
+      <h1 id="home-heading">Welcome to <span class="home-brand">{{heading}}</span></h1>
+      <p class="lead">{{tagline}}</p>
+      <form class="search-form hero-search" action="/search/" method="get" role="search" aria-label="Library search">
+        <label class="visually-hidden" for="home-search">Search notes, tutorials, and topics</label>
+        <input id="home-search" type="search" name="q" placeholder="Search the library...">
+        <button class="button button-primary" type="submit">Search</button>
+      </form>
+      <p class="home-actions"><a class="button" href="/library/">Browse the library <span aria-hidden="true">&rarr;</span></a></p>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <svg viewBox="0 0 360 250" focusable="false">
+        <circle cx="180" cy="120" r="106" fill="#e4effb"/>
+        <circle cx="294" cy="54" r="18" fill="#f5e7c8"/>
+        <circle cx="66" cy="74" r="10" fill="#cfe0f5"/>
+        <path d="M112 83 180 52l68 31-68 31z" fill="#0f2a4a"/>
+        <path d="M145 97v25c0 15 70 15 70 0V97l-35 16z" fill="#1c5fa0"/>
+        <path d="M248 83v42" stroke="#c9a15c" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="248" cy="128" r="5" fill="#c9a15c"/>
+        <path d="M75 156c35-10 70-7 105 11 35-18 70-21 105-11v44c-35-9-70-6-105 12-35-18-70-21-105-12z" fill="#ffffff" stroke="#2c5f95" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M180 167v45" stroke="#2c5f95" stroke-width="3"/>
+        <path d="M97 170c22-3 45 1 65 11M97 183c22-3 45 1 65 11M263 170c-22-3-45 1-65 11M263 183c-22-3-45 1-65 11" fill="none" stroke="#9fbcdd" stroke-width="3" stroke-linecap="round"/>
+        <text x="34" y="146" font-family="Georgia, serif" font-size="34" fill="#1c5fa0">&#960;</text>
+        <text x="306" y="188" font-family="Georgia, serif" font-size="30" fill="#c9a15c">&#8721;</text>
+      </svg>
+      <p class="hero-art-caption">Learn &middot; Practise &middot; Excel</p>
+    </div>
+  </section>
   {{start_here}}
 </div>

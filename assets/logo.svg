@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="jmc-logo-title jmc-logo-desc">
+  <title id="jmc-logo-title">JMC Academics</title>
+  <desc id="jmc-logo-desc">Cream JMC monogram with an open-book M above the word ACADEMICS on a navy square.</desc>
+  <rect width="1024" height="1024" fill="#0b1a29"/>
+  <g fill="#f6ecd2">
+    <text x="192" y="505" font-family="Georgia, 'Times New Roman', Times, serif" font-size="352" text-anchor="middle">J</text>
+    <path d="M356 278c58-10 116 5 156 57v171c-39-42-92-63-156-57z"/>
+    <path d="M668 278c-58-10-116 5-156 57v171c39-42 92-63 156-57z"/>
+    <rect x="336" y="494" width="60" height="16" rx="2"/>
+    <rect x="628" y="494" width="60" height="16" rx="2"/>
+    <text x="832" y="505" font-family="Georgia, 'Times New Roman', Times, serif" font-size="352" text-anchor="middle">C</text>
+    <text x="512" y="690" font-family="Georgia, 'Times New Roman', Times, serif" font-size="108" font-weight="600" letter-spacing="13" text-anchor="middle">ACADEMICS</text>
+  </g>
+  <path d="M512 335v171" stroke="#0b1a29" stroke-width="10" stroke-linecap="round"/>
+</svg>

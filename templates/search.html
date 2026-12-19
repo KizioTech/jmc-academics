@@ -1,11 +1,14 @@
 <div class="search-page container">
-  <h1>Search</h1>
-  <form class="search-form" action="/search/" method="get" role="search" aria-label="Library search">
-    <label for="search-input">Search titles, tags, headings, and descriptions</label>
-    <input id="search-input" type="search" name="q" placeholder="e.g. differentiation">
-    <button class="button" type="submit">Search</button>
-  </form>
-  <p class="search-status" id="search-status" role="status" aria-live="polite">Type a word or phrase to search.</p>
-  <ol class="search-results" id="search-results"></ol>
-  <noscript><p>Search needs JavaScript. You can browse every resource in the <a href="/library/">Library</a>.</p></noscript>
+  <div class="panel">
+    <p class="eyebrow">Find a resource</p>
+    <h1>Search</h1>
+    <form class="search-form" action="/search/" method="get" role="search" aria-label="Library search">
+      <label for="search-input">Search titles, tags, headings, and descriptions</label>
+      <input id="search-input" type="search" name="q" placeholder="e.g. differentiation">
+      <button class="button button-primary" type="submit">Search</button>
+    </form>
+    <p class="search-status" id="search-status" role="status" aria-live="polite">Type a word or phrase to search.</p>
+    <ol class="search-results" id="search-results"></ol>
+    <noscript><p class="notice">Search needs JavaScript. You can browse every resource in the <a href="/library/">Library</a>.</p></noscript>
+  </div>
 </div>

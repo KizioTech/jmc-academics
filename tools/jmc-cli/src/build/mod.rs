@@ -21,8 +21,9 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use self::assets::{
-    BASE_TEMPLATE, HOME_TEMPLATE, KATEX_CSS, KATEX_FONTS, LIBRARY_TEMPLATE, NOTE_TEMPLATE,
-    NOT_FOUND_TEMPLATE, PAGE_TEMPLATE, REDIRECTS, SEARCH_TEMPLATE, SITE_CSS, SITE_JS,
+    BASE_TEMPLATE, HOME_TEMPLATE, KATEX_CSS, KATEX_FONTS, LIBRARY_TEMPLATE, LOGO_MARK_SVG,
+    NOTE_TEMPLATE, NOT_FOUND_TEMPLATE, PAGE_TEMPLATE, REDIRECTS, SEARCH_TEMPLATE, SITE_CSS,
+    SITE_JS,
 };
 use self::config::SiteConfig;
 use self::html::{
@@ -31,6 +32,8 @@ use self::html::{
 };
 
 const KATEX_HEAD: &str = "<link rel=\"stylesheet\" href=\"/assets/katex/katex.min.css\">\n";
+const ICON_DOC: &str = "<svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M6 3h8l4 4v14H6z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linejoin=\"round\"/><path d=\"M14 3v5h5M9 12h6M9 16h6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"/></svg>";
+const ICON_SEARCH: &str = "<svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"11\" cy=\"11\" r=\"7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"m16.5 16.5 4 4\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg>";
 const RESERVED_PAGE_SLUGS: &[&str] = &[
     "library",
     "search",
@@ -958,14 +961,16 @@ fn extract_page_title(source: &str) -> (Option<String>, String) {
 
 fn header_html(config: &SiteConfig, available_pages: &BTreeSet<String>) -> String {
     let mut links = String::from(
-        "<li><a href=\"/library/\">Library</a></li>\n        <li><a href=\"/search/\">Search</a></li>",
+        "<li><a href=\"/\">Home</a></li>\n        <li><a href=\"/library/\">Library</a></li>\n        <li><a href=\"/search/\">Search</a></li>",
     );
     if available_pages.contains("about") {
         links.push_str("\n        <li><a href=\"/about/\">About</a></li>");
     }
     format!(
-        "<header class=\"site-header\">\n  <div class=\"container\">\n    <a class=\"site-name\" href=\"/\">{}</a>\n    <nav class=\"site-nav\" aria-label=\"Main\">\n      <ul>\n        {links}\n      </ul>\n    </nav>\n    <form class=\"header-search\" action=\"/search/\" method=\"get\" role=\"search\" aria-label=\"Site search\">\n      <label class=\"visually-hidden\" for=\"site-search\">Search</label>\n      <input id=\"site-search\" type=\"search\" name=\"q\" placeholder=\"Search\">\n      <button class=\"button\" type=\"submit\">Search</button>\n    </form>\n  </div>\n</header>",
-        escape_html(&config.site_name)
+        "<header class=\"site-header\">\n  <div class=\"container\">\n    <a class=\"site-name\" href=\"/\">{logo}<span>{}</span></a>\n    <nav class=\"site-nav\" aria-label=\"Main\">\n      <ul>\n        {links}\n      </ul>\n    </nav>\n    <form class=\"header-search\" action=\"/search/\" method=\"get\" role=\"search\" aria-label=\"Site search\">\n      <label class=\"visually-hidden\" for=\"site-search\">Search</label>\n      <input id=\"site-search\" type=\"search\" name=\"q\" placeholder=\"Search notes\">\n      <button class=\"button header-search-button\" type=\"submit\">{icon_search}<span class=\"visually-hidden\">Search</span></button>\n    </form>\n  </div>\n</header>",
+        escape_html(&config.site_name),
+        logo = LOGO_MARK_SVG.trim(),
+        icon_search = ICON_SEARCH,
     )
 }
 
@@ -988,8 +993,10 @@ fn footer_html(config: &SiteConfig, available_pages: &BTreeSet<String>) -> Strin
         ));
     }
     format!(
-        "<footer class=\"site-footer\">\n  <div class=\"container\">\n    <nav aria-label=\"Footer\"><ul>{items}</ul></nav>\n    <p>&copy; {} — content licence: decision pending.</p>\n  </div>\n</footer>",
-        escape_html(&config.site_name)
+        "<footer class=\"site-footer\">\n  <div class=\"container\">\n    <div class=\"footer-brand-block\">\n      <a class=\"footer-brand\" href=\"/\">{logo}<span>{}</span></a>\n      <p class=\"footer-tagline\">Clear mathematics notes and tutorials, free to read and easy to print.</p>\n    </div>\n    <nav aria-label=\"Footer\"><ul>{items}</ul></nav>\n    <p class=\"footer-copy\">&copy; {} &middot; content licence: decision pending.</p>\n  </div>\n</footer>",
+        escape_html(&config.site_name),
+        escape_html(&config.site_name),
+        logo = LOGO_MARK_SVG.trim(),
     )
 }
 
@@ -1043,11 +1050,12 @@ fn resource_list_items(items: &[&Rendered]) -> String {
     let mut out = String::new();
     for item in items {
         out.push_str(&format!(
-            "<li><a class=\"resource-link\" href=\"{}\">{}</a><span class=\"type-badge\">{}</span><p class=\"resource-desc\">{}</p></li>\n",
+            "<li><a class=\"resource-card\" href=\"{}\">\n<span class=\"resource-icon\" aria-hidden=\"true\">{icon}</span>\n<span class=\"resource-body\"><span class=\"resource-head\"><span class=\"resource-link\">{}</span><span class=\"type-badge\">{}</span></span><span class=\"resource-desc\">{}</span></span>\n<span class=\"resource-arrow\" aria-hidden=\"true\">&rarr;</span>\n</a></li>\n",
             escape_attr(&item.meta.url),
             escape_html(&item.meta.title),
             escape_html(item.meta.resource_type.label()),
             escape_html(&item.meta.description),
+            icon = ICON_DOC,
         ));
     }
     out
@@ -1059,7 +1067,7 @@ fn start_here_html(ordered: &[&Rendered]) -> String {
     }
     let picks: Vec<&Rendered> = ordered.iter().take(4).copied().collect();
     format!(
-        "<section class=\"start-here\" aria-labelledby=\"start-here-heading\">\n<h2 id=\"start-here-heading\">Start here</h2>\n<ul class=\"resource-list\">\n{}</ul>\n</section>",
+        "<section class=\"start-here\" aria-labelledby=\"start-here-heading\">\n<div class=\"section-head\">\n<h2 id=\"start-here-heading\">Start here</h2>\n<a class=\"view-all\" href=\"/library/\">Browse the library <span aria-hidden=\"true\">&rarr;</span></a>\n</div>\n<ul class=\"resource-list\">\n{}</ul>\n</section>",
         resource_list_items(&picks)
     )
 }
@@ -1080,10 +1088,30 @@ fn library_html(items: &[Rendered]) -> String {
     }
     let mut out = String::new();
     for (subject, topics) in &grouped {
+        let subject_name = title_case_slug(subject);
+        let resource_count: usize = topics.values().map(Vec::len).sum();
+        let resource_word = if resource_count == 1 {
+            "resource"
+        } else {
+            "resources"
+        };
+        let topic_word = if topics.len() == 1 { "topic" } else { "topics" };
+        let icon_text = if subject == "mathematics" {
+            "&sum;".to_owned()
+        } else {
+            escape_html(
+                &subject_name
+                    .chars()
+                    .next()
+                    .map(|ch| ch.to_uppercase().collect::<String>())
+                    .unwrap_or_default(),
+            )
+        };
         out.push_str(&format!(
-            "<section class=\"library-group\" aria-labelledby=\"subject-{subject}\">\n<h2 id=\"subject-{subject}\">{}</h2>\n",
-            escape_html(&title_case_slug(subject)),
+            "<section class=\"library-group\" aria-labelledby=\"subject-{subject}\">\n<div class=\"subject-banner\">\n<span class=\"subject-icon\" aria-hidden=\"true\">{icon_text}</span>\n<div class=\"subject-copy\">\n<h2 id=\"subject-{subject}\">{subject_name}</h2>\n<p class=\"subject-meta\">{resource_count} {resource_word} across {} {topic_word}</p>\n</div>\n</div>\n<div class=\"library-topics\">\n",
+            topics.len(),
             subject = escape_attr(subject),
+            subject_name = escape_html(&subject_name),
         ));
         for (topic, resources) in topics {
             out.push_str(&format!(
@@ -1094,7 +1122,7 @@ fn library_html(items: &[Rendered]) -> String {
                 topic = escape_attr(topic),
             ));
         }
-        out.push_str("</section>\n");
+        out.push_str("</div>\n</section>\n");
     }
     out
 }
@@ -1122,10 +1150,11 @@ fn render_related(related: &[String], all: &[Rendered]) -> String {
     for id in related {
         if let Some(item) = all.iter().find(|candidate| &candidate.meta.id == id) {
             items.push_str(&format!(
-                "<li><a href=\"{}\">{}</a><span class=\"type-badge\">{}</span></li>\n",
+                "<li><a class=\"related-card\" href=\"{}\">\n<span class=\"resource-icon related-icon\" aria-hidden=\"true\">{icon}</span>\n<span class=\"related-body\"><span class=\"related-title\">{}</span><span class=\"type-badge\">{}</span></span>\n<span class=\"related-arrow\" aria-hidden=\"true\">&rsaquo;</span>\n</a></li>\n",
                 escape_attr(&item.meta.url),
                 escape_html(&item.meta.title),
                 escape_html(item.meta.resource_type.label()),
+                icon = ICON_DOC,
             ));
         }
     }
@@ -1133,7 +1162,7 @@ fn render_related(related: &[String], all: &[Rendered]) -> String {
         return String::new();
     }
     format!(
-        "<section class=\"related\" aria-labelledby=\"related-heading\">\n<h2 id=\"related-heading\">Related resources</h2>\n<ul>\n{items}</ul>\n</section>"
+        "<section class=\"related\" aria-labelledby=\"related-heading\">\n<h2 id=\"related-heading\">Related resources</h2>\n<ul class=\"related-list\">\n{items}</ul>\n</section>"
     )
 }
 
@@ -1161,14 +1190,14 @@ fn render_pager(current: &Rendered, all: &[Rendered]) -> String {
     let mut out = String::from("<nav class=\"pager\" aria-label=\"Previous and next\">\n");
     if let Some(previous) = previous {
         out.push_str(&format!(
-            "<a class=\"pager-prev\" href=\"{}\"><span class=\"pager-label\">Previous</span> {}</a>\n",
+            "<a class=\"pager-prev\" href=\"{}\"><span class=\"pager-label\"><span aria-hidden=\"true\">&larr;</span> Previous</span><span class=\"pager-title\">{}</span></a>\n",
             escape_attr(&previous.meta.url),
             escape_html(&previous.meta.title),
         ));
     }
     if let Some(next) = next {
         out.push_str(&format!(
-            "<a class=\"pager-next\" href=\"{}\"><span class=\"pager-label\">Next</span> {}</a>\n",
+            "<a class=\"pager-next\" href=\"{}\"><span class=\"pager-label\">Next <span aria-hidden=\"true\">&rarr;</span></span><span class=\"pager-title\">{}</span></a>\n",
             escape_attr(&next.meta.url),
             escape_html(&next.meta.title),
         ));
