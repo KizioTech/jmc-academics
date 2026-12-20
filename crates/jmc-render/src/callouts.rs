@@ -79,6 +79,7 @@ pub(crate) struct CalloutRenderMeta {
 struct AstRenderState {
     callouts: HashMap<usize, CalloutRenderMeta>,
     structured: HashMap<usize, StructuredRenderMeta>,
+    heading_ids: HashMap<usize, String>,
 }
 
 thread_local! {
@@ -120,12 +121,14 @@ pub(crate) fn format_html_with_custom_nodes<'a>(
     comrak_options: &Options<'_>,
     callouts: HashMap<usize, CalloutRenderMeta>,
     structured: HashMap<usize, StructuredRenderMeta>,
+    heading_ids: HashMap<usize, String>,
     output: &mut String,
 ) -> io::Result<()> {
     AST_RENDER_STATE.with(|slot| {
         *slot.borrow_mut() = Some(AstRenderState {
             callouts,
             structured,
+            heading_ids,
         });
     });
     let _guard = RenderStateGuard;
@@ -194,6 +197,30 @@ fn format_node_with_callouts<'a>(
                     writeln!(context, "{}", meta.html_body)?;
                 }
                 return Ok(ChildRendering::Skip);
+            }
+        }
+        NodeValue::Heading(ref heading) => {
+            let override_id = AST_RENDER_STATE.with(|slot| {
+                slot.borrow()
+                    .as_ref()
+                    .and_then(|state| state.heading_ids.get(&node_key(node)).cloned())
+            });
+            if let Some(id) = override_id {
+                if entering {
+                    let level = heading.level;
+                    context.cr()?;
+                    write!(context, "<h{level}")?;
+                    render_sourcepos(context, node)?;
+                    let escaped = crate::math::escape_html(&id);
+                    write!(
+                        context,
+                        "><a href=\"#{escaped}\" aria-hidden=\"true\" class=\"anchor\" id=\"{escaped}\"></a>"
+                    )?;
+                } else {
+                    let level = heading.level;
+                    writeln!(context, "</h{level}>")?;
+                }
+                return Ok(ChildRendering::HTML);
             }
         }
         NodeValue::HtmlBlock(ref hb) if entering && is_math_placeholder(&hb.literal) => {

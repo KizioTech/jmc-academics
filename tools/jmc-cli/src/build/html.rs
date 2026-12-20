@@ -417,15 +417,13 @@ impl<'a> FragmentRewriter<'a> {
                 if canonical
                     .extension()
                     .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
-                {
-                    if self
+                    && self
                         .failed_links
                         .insert(format!("href:{href}@{file_label}"))
-                    {
-                        self.errors.push(format!(
-                            "{file_label}: link target has no built page: {href}"
-                        ));
-                    }
+                {
+                    self.errors.push(format!(
+                        "{file_label}: link target has no built page: {href}"
+                    ));
                 }
                 None
             }

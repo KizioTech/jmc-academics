@@ -6,7 +6,7 @@ mod config;
 mod html;
 mod images;
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -15,7 +15,8 @@ use std::process::Command;
 use flate2::write::GzEncoder;
 use flate2::Compression;
 use jmc_models::{Author, ResourceType, Status};
-use jmc_render::RenderOptions;
+use jmc_render::math::MathSegment;
+use jmc_render::{MathEngineConfig, MathEngineOutput, MathHtmlEngine, RenderError, RenderOptions};
 use jmc_validate::split_front_matter;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -270,8 +271,14 @@ pub fn run(
 
     let mut rewriter = FragmentRewriter::new(&root, &config);
 
-    // 4. Render published fragments and TOCs.
-    let mut rendered: Vec<Rendered> = Vec::new();
+    // 4. Read sources and pre-render all unique maths expressions in a single batch.
+    struct LoadedDoc {
+        source_path: PathBuf,
+        label: String,
+        body: String,
+        line_offset: usize,
+    }
+    let mut loaded_resources: Vec<(BuiltResource, LoadedDoc)> = Vec::new();
     for resource in &resources {
         let label = display_path(&resource.source_path);
         let source = match fs::read_to_string(&resource.source_path) {
@@ -288,36 +295,91 @@ pub fn run(
             continue;
         };
         let line_offset = source[..split.body_offset].matches('\n').count();
+        loaded_resources.push((
+            resource.clone(),
+            LoadedDoc {
+                source_path: resource.source_path.clone(),
+                label,
+                body: split.body.to_owned(),
+                line_offset,
+            },
+        ));
+    }
 
-        let mut options = RenderOptions::publishing();
-        options.math_engine = Some(engine.clone());
-        options.source_path = Some(label.clone());
-        let result = match jmc_render::render_markdown_with_options(split.body, &options) {
-            Ok(result) => result,
+    let mut loaded_static: Vec<(StaticPageSource, String, LoadedDoc)> = Vec::new();
+    for page in &static_sources {
+        let label = display_path(&page.source_path);
+        let source = match fs::read_to_string(&page.source_path) {
+            Ok(source) => source,
             Err(err) => {
-                errors.push(format!("{label}: {err}"));
+                errors.push(format!("{label}: could not read file: {err}"));
                 continue;
             }
         };
+        let (title, body) = extract_page_title(&source);
+        let title = title.unwrap_or_else(|| title_case_slug(&page.slug));
+        loaded_static.push((
+            StaticPageSource {
+                slug: page.slug.clone(),
+                url: page.url.clone(),
+                source_path: page.source_path.clone(),
+            },
+            title,
+            LoadedDoc {
+                source_path: page.source_path.clone(),
+                label,
+                body,
+                line_offset: 0,
+            },
+        ));
+    }
+
+    let all_bodies: Vec<&str> = loaded_resources
+        .iter()
+        .map(|(_, doc)| doc.body.as_str())
+        .chain(loaded_static.iter().map(|(_, _, doc)| doc.body.as_str()))
+        .collect();
+    let math_cache = match build_math_cache(&engine, &all_bodies) {
+        Ok(cache) => cache,
+        Err(err) => {
+            errors.push(err);
+            return Err(errors);
+        }
+    };
+
+    // 4b. Render published fragments and TOCs using the shared math cache.
+    let mut rendered: Vec<Rendered> = Vec::new();
+    for (resource, doc) in &loaded_resources {
+        let label = &doc.label;
+        let mut options = RenderOptions::publishing();
+        options.source_path = Some(label.clone());
+        let result =
+            match jmc_render::render_markdown_with_math_engine(&doc.body, &options, &math_cache) {
+                Ok(result) => result,
+                Err(err) => {
+                    errors.push(format!("{label}: {err}"));
+                    continue;
+                }
+            };
         for issue in &result.structured_issues {
             errors.push(format!(
                 "{label}: {} block at line {}: {}",
                 issue.language,
-                issue.line + line_offset,
+                issue.line + doc.line_offset,
                 issue.message
             ));
         }
         for issue in &result.math_issues {
             errors.push(format!(
                 "{label}: maths at line {} could not be rendered by {}: {} (expression: {})",
-                issue.line + line_offset,
+                issue.line + doc.line_offset,
                 issue.engine,
                 issue.message,
                 issue.tex
             ));
         }
 
-        let fragment = rewriter.rewrite(&result.html, &resource.source_path, &link_map, &label);
+        let fragment = rewriter.rewrite(&result.html, &doc.source_path, &link_map, label);
         let fragment = normalize_fragment(fragment);
         let toc: Vec<TocEntry> = result
             .toc
@@ -345,28 +407,18 @@ pub fn run(
 
     // 5. Render static pages (About, Privacy, ...).
     let mut built_static: Vec<BuiltStaticPage> = Vec::new();
-    for page in &static_sources {
-        let label = display_path(&page.source_path);
-        let source = match fs::read_to_string(&page.source_path) {
-            Ok(source) => source,
-            Err(err) => {
-                errors.push(format!("{label}: could not read file: {err}"));
-                continue;
-            }
-        };
-        let (title, body) = extract_page_title(&source);
-        let title = title.unwrap_or_else(|| title_case_slug(&page.slug));
-
+    for (page, title, doc) in &loaded_static {
+        let label = &doc.label;
         let mut options = RenderOptions::publishing();
-        options.math_engine = Some(engine.clone());
         options.source_path = Some(label.clone());
-        let result = match jmc_render::render_markdown_with_options(&body, &options) {
-            Ok(result) => result,
-            Err(err) => {
-                errors.push(format!("{label}: {err}"));
-                continue;
-            }
-        };
+        let result =
+            match jmc_render::render_markdown_with_math_engine(&doc.body, &options, &math_cache) {
+                Ok(result) => result,
+                Err(err) => {
+                    errors.push(format!("{label}: {err}"));
+                    continue;
+                }
+            };
         for issue in &result.math_issues {
             errors.push(format!(
                 "{label}: maths at line {} could not be rendered by {}: {} (expression: {})",
@@ -379,13 +431,13 @@ pub fn run(
                 issue.language, issue.line, issue.message
             ));
         }
-        let fragment = rewriter.rewrite(&result.html, &page.source_path, &link_map, &label);
+        let fragment = rewriter.rewrite(&result.html, &doc.source_path, &link_map, label);
         let fragment = normalize_fragment(fragment);
         let has_math = !result.math_segments.is_empty() || fragment.contains("class=\"katex");
         built_static.push(BuiltStaticPage {
             slug: page.slug.clone(),
             url: page.url.clone(),
-            title,
+            title: title.clone(),
             fragment,
             has_math,
         });
@@ -583,6 +635,7 @@ pub fn run(
     }
 
     files.insert("manifest.json".to_owned(), manifest_json.into_bytes());
+    let search_index_len = search_index_json.len() as u64;
     files.insert(
         "search-index.json".to_owned(),
         search_index_json.into_bytes(),
@@ -683,34 +736,21 @@ pub fn run(
         "KaTeX fonts total",
         &mut errors,
     );
+    check_raw_budget(
+        "search-index.json",
+        search_index_len,
+        config.search_index_budget_kb,
+        "search index",
+        &mut errors,
+    );
 
     if !errors.is_empty() {
         return Err(errors);
     }
 
-    // 12. Write everything (replacing any previous output).
-    if out_dir.exists() {
-        if out_dir.is_dir() {
-            fs::remove_dir_all(out_dir)
-                .map_err(|err| vec![format!("could not clear {}: {err}", out_dir.display())])?;
-        } else {
-            fs::remove_file(out_dir)
-                .map_err(|err| vec![format!("could not replace {}: {err}", out_dir.display())])?;
-        }
-    }
-    fs::create_dir_all(out_dir)
-        .map_err(|err| vec![format!("could not create {}: {err}", out_dir.display())])?;
-    let mut total_bytes = 0usize;
-    for (relative, bytes) in &files {
-        let path = out_dir.join(relative);
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)
-                .map_err(|err| vec![format!("could not create {}: {err}", parent.display())])?;
-        }
-        fs::write(&path, bytes)
-            .map_err(|err| vec![format!("could not write {}: {err}", path.display())])?;
-        total_bytes += bytes.len();
-    }
+    // 12. Write everything atomically via a sibling staging directory so an
+    // interrupted write or locked file never leaves `out_dir` half-empty.
+    let total_bytes = write_output_atomically(out_dir, &files)?;
 
     Ok(Summary {
         resources: rendered.len(),
@@ -719,6 +759,165 @@ pub fn run(
         files: files.len(),
         bytes: total_bytes,
     })
+}
+
+struct CachedMathEngine {
+    engine_name: String,
+    fallback: MathEngineConfig,
+    cache: HashMap<(bool, String), MathEngineOutput>,
+}
+
+impl MathHtmlEngine for CachedMathEngine {
+    fn name(&self) -> &str {
+        &self.engine_name
+    }
+
+    fn render_batch(&self, segments: &[MathSegment]) -> Result<Vec<MathEngineOutput>, RenderError> {
+        let mut results = Vec::with_capacity(segments.len());
+        let mut missing: Vec<MathSegment> = Vec::new();
+        for seg in segments {
+            let key = (seg.display, seg.tex.clone());
+            if let Some(cached) = self.cache.get(&key) {
+                results.push(MathEngineOutput {
+                    id: seg.id,
+                    html: cached.html.clone(),
+                    error: cached.error.clone(),
+                });
+            } else {
+                missing.push(seg.clone());
+            }
+        }
+        if !missing.is_empty() {
+            let (_, extra) = self.fallback.render_batch(&missing)?;
+            results.extend(extra);
+        }
+        Ok(results)
+    }
+}
+
+fn build_math_cache(
+    engine: &MathEngineConfig,
+    bodies: &[&str],
+) -> Result<CachedMathEngine, String> {
+    let mut seen: HashSet<(bool, String)> = HashSet::new();
+    let mut unique: Vec<MathSegment> = Vec::new();
+    for body in bodies {
+        let extracted = jmc_render::math::extract_math_segments(body);
+        for seg in extracted.segments {
+            let key = (seg.display, seg.tex.clone());
+            if seen.insert(key) {
+                unique.push(MathSegment {
+                    id: unique.len(),
+                    tex: seg.tex,
+                    display: seg.display,
+                    line: seg.line,
+                });
+            }
+        }
+    }
+    let default_name = match engine {
+        MathEngineConfig::KatexNode { .. } => "katex",
+        MathEngineConfig::MathJaxNode { .. } => "mathjax",
+        MathEngineConfig::ExternalCommand { .. } => "external",
+    };
+    if unique.is_empty() {
+        return Ok(CachedMathEngine {
+            engine_name: default_name.to_owned(),
+            fallback: engine.clone(),
+            cache: HashMap::new(),
+        });
+    }
+    let (name, outputs) = engine
+        .render_batch(&unique)
+        .map_err(|err| format!("math batch render failed: {err}"))?;
+    let mut cache: HashMap<(bool, String), MathEngineOutput> = HashMap::with_capacity(unique.len());
+    for out in outputs {
+        if let Some(seg) = unique.get(out.id) {
+            cache.insert((seg.display, seg.tex.clone()), out);
+        }
+    }
+    Ok(CachedMathEngine {
+        engine_name: name.to_owned(),
+        fallback: engine.clone(),
+        cache,
+    })
+}
+
+fn write_output_atomically(
+    out_dir: &Path,
+    files: &BTreeMap<String, Vec<u8>>,
+) -> Result<usize, Vec<String>> {
+    let parent = out_dir
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let name = out_dir
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("dist");
+    let pid = std::process::id();
+    let staging = parent.join(format!(".{name}.jmc-staging-{pid}"));
+    let backup = parent.join(format!(".{name}.jmc-backup-{pid}"));
+
+    if staging.exists() {
+        let _ = fs::remove_dir_all(&staging);
+    }
+    if backup.exists() {
+        let _ = fs::remove_dir_all(&backup);
+    }
+
+    fs::create_dir_all(&staging)
+        .map_err(|err| vec![format!("could not create {}: {err}", staging.display())])?;
+    let mut total_bytes = 0usize;
+    for (relative, bytes) in files {
+        let path = staging.join(relative);
+        if let Some(dir) = path.parent() {
+            if let Err(err) = fs::create_dir_all(dir) {
+                let _ = fs::remove_dir_all(&staging);
+                return Err(vec![format!("could not create {}: {err}", dir.display())]);
+            }
+        }
+        if let Err(err) = fs::write(&path, bytes) {
+            let _ = fs::remove_dir_all(&staging);
+            return Err(vec![format!("could not write {}: {err}", path.display())]);
+        }
+        total_bytes += bytes.len();
+    }
+
+    let had_existing = out_dir.exists();
+    if had_existing {
+        if out_dir.is_dir() {
+            if let Err(err) = fs::rename(out_dir, &backup) {
+                let _ = fs::remove_dir_all(&staging);
+                return Err(vec![format!(
+                    "could not replace {}: {err}",
+                    out_dir.display()
+                )]);
+            }
+        } else if let Err(err) = fs::remove_file(out_dir) {
+            let _ = fs::remove_dir_all(&staging);
+            return Err(vec![format!(
+                "could not replace {}: {err}",
+                out_dir.display()
+            )]);
+        }
+    }
+
+    if let Err(err) = fs::rename(&staging, out_dir) {
+        if had_existing && backup.exists() {
+            let _ = fs::rename(&backup, out_dir);
+        }
+        let _ = fs::remove_dir_all(&staging);
+        return Err(vec![format!(
+            "could not finalize {}: {err}",
+            out_dir.display()
+        )]);
+    }
+
+    if backup.exists() {
+        let _ = fs::remove_dir_all(&backup);
+    }
+    Ok(total_bytes)
 }
 
 fn display_path(path: &Path) -> String {

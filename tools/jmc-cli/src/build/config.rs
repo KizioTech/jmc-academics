@@ -32,6 +32,8 @@ pub struct SiteConfig {
     pub svg_budget_kb: u64,
     /// Raster images wider than this are resized down at build time.
     pub max_image_width: u32,
+    /// Raw size ceiling for `search-index.json`.
+    pub search_index_budget_kb: u64,
     /// Link used in the footer for the source repository.
     pub source_url: String,
 }
@@ -51,6 +53,7 @@ impl Default for SiteConfig {
             katex_fonts_total_budget_kb: 300,
             svg_budget_kb: 110,
             max_image_width: 1600,
+            search_index_budget_kb: 100,
             source_url: "https://github.com/KizioTech/jmc-academics".to_owned(),
         }
     }

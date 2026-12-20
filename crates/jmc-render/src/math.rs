@@ -206,6 +206,209 @@ pub fn extract_math_segments_with_offset(source: &str, start_id: usize) -> Extra
     }
 }
 
+/// Extracts the numeric segment ID from a math placeholder tag
+/// (`<span data-mdlab-math="N"></span>` or `<span data-mdlab-math="N">`).
+pub(crate) fn parse_math_placeholder_id(s: &str) -> Option<usize> {
+    let trimmed = s.trim();
+    let rest = trimmed.strip_prefix("<span data-mdlab-math=\"")?;
+    let digits = rest
+        .strip_suffix("\"></span>")
+        .or_else(|| rest.strip_suffix("\">"))?;
+    if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) {
+        digits.parse().ok()
+    } else {
+        None
+    }
+}
+
+/// Converts a LaTeX math expression into readable plain text for TOC labels,
+/// heading anchors, and search index entries.
+pub fn tex_to_plain_text(tex: &str) -> String {
+    let mut s = tex.to_owned();
+    // Strip display/sizing wrappers and spacing commands.
+    for cmd in [
+        "\\displaystyle",
+        "\\textstyle",
+        "\\scriptstyle",
+        "\\scriptscriptstyle",
+        "\\left",
+        "\\right",
+        "\\quad",
+        "\\qquad",
+        "\\,",
+        "\\;",
+        "\\:",
+        "\\!",
+    ] {
+        s = s.replace(cmd, " ");
+    }
+    // Replace common symbols with Unicode equivalents.
+    for (cmd, rep) in [
+        ("\\varepsilon", "ε"),
+        ("\\epsilon", "ε"),
+        ("\\delta", "δ"),
+        ("\\Delta", "Δ"),
+        ("\\theta", "θ"),
+        ("\\Theta", "Θ"),
+        ("\\alpha", "α"),
+        ("\\beta", "β"),
+        ("\\gamma", "γ"),
+        ("\\lambda", "λ"),
+        ("\\sigma", "σ"),
+        ("\\omega", "ω"),
+        ("\\infty", "∞"),
+        ("\\pi", "π"),
+        ("\\phi", "φ"),
+        ("\\varphi", "φ"),
+        ("\\cdot", "·"),
+        ("\\times", "×"),
+        ("\\div", "÷"),
+        ("\\pm", "±"),
+        ("\\mp", "∓"),
+        ("\\to", "→"),
+        ("\\rightarrow", "→"),
+        ("\\leftarrow", "←"),
+        ("\\Rightarrow", "⇒"),
+        ("\\Leftrightarrow", "⇔"),
+        ("\\leq", "≤"),
+        ("\\le", "≤"),
+        ("\\geq", "≥"),
+        ("\\ge", "≥"),
+        ("\\neq", "≠"),
+        ("\\ne", "≠"),
+        ("\\approx", "≈"),
+        ("\\equiv", "≡"),
+        ("\\in", "∈"),
+        ("\\subset", "⊂"),
+        ("\\subseteq", "⊆"),
+        ("\\cup", "∪"),
+        ("\\cap", "∩"),
+        ("\\sqrt", "√"),
+        ("\\int", "∫"),
+        ("\\sum", "∑"),
+        ("\\prod", "∏"),
+        ("\\partial", "∂"),
+        ("\\nabla", "∇"),
+    ] {
+        s = replace_tex_cmd(&s, cmd, rep);
+    }
+    // Unwrap simple \frac{a}{b}, \tfrac{a}{b}, \dfrac{a}{b} -> a/b.
+    for cmd in ["\\tfrac", "\\dfrac", "\\frac"] {
+        while let Some(pos) = s.find(cmd) {
+            let after = pos + cmd.len();
+            if let Some((num, next)) = read_brace_group(&s, after) {
+                if let Some((den, end)) = read_brace_group(&s, next) {
+                    let rep = format!("({num})/({den})");
+                    s.replace_range(pos..end, &rep);
+                    continue;
+                }
+            }
+            s.replace_range(pos..after, "");
+        }
+    }
+    // Unwrap \operatorname{...}, \mathrm{...}, \mathbf{...}, \text{...}.
+    for cmd in [
+        "\\operatorname",
+        "\\mathrm",
+        "\\mathbf",
+        "\\text",
+        "\\mathit",
+    ] {
+        while let Some(pos) = s.find(cmd) {
+            let after = pos + cmd.len();
+            if let Some((inner, end)) = read_brace_group(&s, after) {
+                s.replace_range(pos..end, &inner);
+            } else {
+                s.replace_range(pos..after, "");
+            }
+        }
+    }
+    // Drop leading backslash on remaining control words (e.g. \sinh -> sinh).
+    let mut out = String::with_capacity(s.len());
+    let chars: Vec<char> = s.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        let ch = chars[i];
+        if ch == '\\' {
+            if i + 1 < chars.len() && chars[i + 1].is_ascii_alphabetic() {
+                i += 1;
+                while i < chars.len() && chars[i].is_ascii_alphabetic() {
+                    out.push(chars[i]);
+                    i += 1;
+                }
+                continue;
+            }
+            i += 1;
+            continue;
+        }
+        if ch == '{' || ch == '}' {
+            i += 1;
+            continue;
+        }
+        out.push(ch);
+        i += 1;
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn replace_tex_cmd(input: &str, cmd: &str, replacement: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut cursor = 0;
+    while let Some(rel) = input[cursor..].find(cmd) {
+        let pos = cursor + rel;
+        let end = pos + cmd.len();
+        let next_is_alpha = input[end..]
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic());
+        if next_is_alpha {
+            out.push_str(&input[cursor..end]);
+            cursor = end;
+            continue;
+        }
+        out.push_str(&input[cursor..pos]);
+        out.push_str(replacement);
+        // Add a space if the next char is alphanumeric so e.g. `\pi x` stays readable.
+        if input[end..]
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphanumeric())
+            && !replacement.ends_with(' ')
+        {
+            out.push(' ');
+        }
+        cursor = end;
+    }
+    out.push_str(&input[cursor..]);
+    out
+}
+
+fn read_brace_group(input: &str, start: usize) -> Option<(String, usize)> {
+    let bytes = input.as_bytes();
+    let mut i = start;
+    while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+        i += 1;
+    }
+    if i >= bytes.len() || bytes[i] != b'{' {
+        return None;
+    }
+    i += 1;
+    let inner_start = i;
+    let mut depth = 1usize;
+    while i < bytes.len() && depth > 0 {
+        match bytes[i] {
+            b'{' => depth += 1,
+            b'}' => depth -= 1,
+            _ => {}
+        }
+        i += 1;
+    }
+    if depth != 0 {
+        return None;
+    }
+    Some((input[inner_start..i - 1].to_owned(), i))
+}
+
 /// Returns true if `s` is an opening math placeholder tag `<span data-mdlab-math="N">`.
 pub(crate) fn is_math_placeholder_open(s: &str) -> bool {
     let trimmed = s.trim();

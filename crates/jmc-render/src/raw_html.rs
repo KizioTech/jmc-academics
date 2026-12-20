@@ -33,9 +33,20 @@ pub(crate) struct RawHtmlHit {
 }
 
 /// Collects user-authored raw HTML blocks and inline tags from the AST, ignoring
+/// internal math placeholders. Returns `(line, snippet)` pairs.
+pub fn find_raw_html_snippets<'a>(root: &'a AstNode<'a>) -> Vec<(usize, String)> {
+    find_raw_html_hits(root)
+        .into_iter()
+        .map(|hit| (hit.line, hit.snippet))
+        .collect()
+}
+
+/// Collects user-authored raw HTML blocks and inline tags from the AST, ignoring
 /// internal math placeholders.
 pub(crate) fn find_raw_html_hits<'a>(root: &'a AstNode<'a>) -> Vec<RawHtmlHit> {
     let mut hits = Vec::new();
+    let mut open_inline_tags: std::collections::HashMap<String, usize> =
+        std::collections::HashMap::new();
 
     for node in root.descendants() {
         let borrowed = node.data.borrow();
@@ -64,9 +75,17 @@ pub(crate) fn find_raw_html_hits<'a>(root: &'a AstNode<'a>) -> Vec<RawHtmlHit> {
                     continue;
                 }
                 let trimmed = literal.trim();
-                // Skip bare closing tags like `</span>` so `<span ...>...</span>` only warns once.
-                if trimmed.starts_with("</") {
-                    continue;
+                if let Some(close_name) = parse_closing_tag_name(trimmed) {
+                    // Skip a closing tag only when it matches an opening tag we already flagged,
+                    // so `<span ...>...</span>` warns once while an orphan `</span>` is caught.
+                    if let Some(count) = open_inline_tags.get_mut(&close_name) {
+                        if *count > 0 {
+                            *count -= 1;
+                            continue;
+                        }
+                    }
+                } else if let Some(open_name) = parse_opening_tag_name(trimmed) {
+                    *open_inline_tags.entry(open_name).or_insert(0) += 1;
                 }
                 hits.push(RawHtmlHit {
                     line,
@@ -78,6 +97,38 @@ pub(crate) fn find_raw_html_hits<'a>(root: &'a AstNode<'a>) -> Vec<RawHtmlHit> {
     }
 
     hits
+}
+
+fn parse_opening_tag_name(trimmed: &str) -> Option<String> {
+    let rest = trimmed.strip_prefix('<')?;
+    if rest.starts_with('/') || rest.starts_with('!') || rest.starts_with('?') {
+        return None;
+    }
+    if trimmed.ends_with("/>") {
+        return None;
+    }
+    let name: String = rest
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '-')
+        .collect();
+    if name.is_empty() {
+        None
+    } else {
+        Some(name.to_ascii_lowercase())
+    }
+}
+
+fn parse_closing_tag_name(trimmed: &str) -> Option<String> {
+    let rest = trimmed.strip_prefix("</")?;
+    let name: String = rest
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '-')
+        .collect();
+    if name.is_empty() {
+        None
+    } else {
+        Some(name.to_ascii_lowercase())
+    }
 }
 
 pub(crate) fn to_warnings(hits: &[RawHtmlHit], file: Option<&str>) -> Vec<RawHtmlWarning> {

@@ -14,12 +14,15 @@ use serde::{Deserialize, Serialize};
 pub use crate::callouts::{default_callouts, CalloutDefinition};
 use crate::callouts::{format_html_with_custom_nodes, prepare_callouts_in_ast};
 use crate::frontmatter::{parse_yaml_front_matter, render_front_matter_card, FrontMatterEntry};
-use crate::math::{extract_math_segments, restore_math_placeholders, MathSegment};
+use crate::math::{
+    extract_math_segments, parse_math_placeholder_id, restore_math_placeholders, tex_to_plain_text,
+    MathSegment,
+};
 use crate::math_engine::restore_math_html;
 pub use crate::math_engine::{MathEngineConfig, MathEngineOutput, MathHtmlEngine, MathRenderIssue};
 use crate::normalize::normalize_pre_attributes;
 use crate::raw_html::{find_raw_html_hits, to_warnings};
-pub use crate::raw_html::{sanitize_html, RawHtmlPolicy, RawHtmlWarning};
+pub use crate::raw_html::{find_raw_html_snippets, sanitize_html, RawHtmlPolicy, RawHtmlWarning};
 use crate::structured::prepare_structured_blocks_in_ast;
 pub use crate::structured::{
     default_structured_blocks, StructuredBlockConfig, StructuredBlockIssue,
@@ -192,29 +195,25 @@ fn render_markdown_internal(
     let root = parse_document(&arena, &extracted.masked_markdown, &comrak_options);
 
     let front_matter = extract_front_matter(root);
-    let toc = extract_toc(root);
+    let (toc, heading_id_overrides) = extract_toc_and_heading_ids(root, &math_segments);
 
-    let raw_html_warnings = if options.allow_raw_html {
-        match options.raw_html_policy {
-            RawHtmlPolicy::Allow => Vec::new(),
-            RawHtmlPolicy::Warn => {
-                let hits = find_raw_html_hits(root);
-                to_warnings(&hits, options.source_path.as_deref())
-            }
-            RawHtmlPolicy::Reject => {
-                let hits = find_raw_html_hits(root);
-                if let Some(first) = hits.into_iter().next() {
-                    return Err(RenderError::RawHtmlRejected {
-                        file: options.source_path.clone(),
-                        line: first.line,
-                        snippet: first.snippet,
-                    });
-                }
-                Vec::new()
-            }
+    let raw_html_warnings = match options.raw_html_policy {
+        RawHtmlPolicy::Allow => Vec::new(),
+        RawHtmlPolicy::Warn => {
+            let hits = find_raw_html_hits(root);
+            to_warnings(&hits, options.source_path.as_deref())
         }
-    } else {
-        Vec::new()
+        RawHtmlPolicy::Reject => {
+            let hits = find_raw_html_hits(root);
+            if let Some(first) = hits.into_iter().next() {
+                return Err(RenderError::RawHtmlRejected {
+                    file: options.source_path.clone(),
+                    line: first.line,
+                    snippet: first.snippet,
+                });
+            }
+            Vec::new()
+        }
     };
 
     let callout_meta = prepare_callouts_in_ast(&arena, root, &options.callouts, &comrak_options)?;
@@ -242,6 +241,7 @@ fn render_markdown_internal(
         &comrak_options,
         callout_meta,
         structured_meta,
+        heading_id_overrides,
         &mut raw_html,
     )?;
     let raw_html = normalize_pre_attributes(&raw_html);
@@ -312,21 +312,26 @@ fn extract_front_matter<'a>(root: &'a AstNode<'a>) -> Vec<FrontMatterEntry> {
     Vec::new()
 }
 
-fn extract_toc<'a>(root: &'a AstNode<'a>) -> Vec<TocItem> {
+fn extract_toc_and_heading_ids<'a>(
+    root: &'a AstNode<'a>,
+    math_segments: &[MathSegment],
+) -> (Vec<TocItem>, std::collections::HashMap<usize, String>) {
     let mut items = Vec::new();
+    let mut heading_overrides = std::collections::HashMap::new();
     let mut anchorizer = Anchorizer::new();
 
     for node in root.descendants() {
         let data = node.data.borrow();
         if let NodeValue::Heading(ref heading) = data.value {
             let mut text = String::new();
-            collect_plain_text(node, &mut text);
-            let clean = text.trim().to_owned();
+            let mut has_math = false;
+            collect_plain_text(node, math_segments, &mut text, &mut has_math);
+            let clean = text.split_whitespace().collect::<Vec<_>>().join(" ");
             if !clean.is_empty() {
-                // Comrak builds rendered heading IDs from the untrimmed text
-                // (math placeholders can leave a trailing space), so anchorize
-                // the raw text here to keep TOC links on the same target.
-                let id = anchorizer.anchorize(text);
+                let id = anchorizer.anchorize(clean.clone());
+                if has_math {
+                    heading_overrides.insert(node as *const AstNode<'a> as usize, id.clone());
+                }
                 items.push(TocItem {
                     level: heading.level,
                     text: clean,
@@ -337,16 +342,39 @@ fn extract_toc<'a>(root: &'a AstNode<'a>) -> Vec<TocItem> {
         }
     }
 
-    items
+    (items, heading_overrides)
 }
 
-fn collect_plain_text<'a>(node: &'a AstNode<'a>, out: &mut String) {
+fn collect_plain_text<'a>(
+    node: &'a AstNode<'a>,
+    math_segments: &[MathSegment],
+    out: &mut String,
+    has_math: &mut bool,
+) {
     for child in node.children() {
         match child.data.borrow().value {
             NodeValue::Text(ref t) => out.push_str(t),
             NodeValue::Code(ref c) => out.push_str(&c.literal),
             NodeValue::SoftBreak | NodeValue::LineBreak => out.push(' '),
-            _ => collect_plain_text(child, out),
+            NodeValue::HtmlInline(ref literal) => {
+                if let Some(id) = parse_math_placeholder_id(literal) {
+                    if let Some(seg) = math_segments.get(id) {
+                        *has_math = true;
+                        let readable = tex_to_plain_text(&seg.tex);
+                        if !readable.is_empty() {
+                            if out
+                                .chars()
+                                .next_back()
+                                .is_some_and(|c| !c.is_whitespace() && c != '(')
+                            {
+                                out.push(' ');
+                            }
+                            out.push_str(&readable);
+                        }
+                    }
+                }
+            }
+            _ => collect_plain_text(child, math_segments, out, has_math),
         }
     }
 }
@@ -611,25 +639,42 @@ Between.
 
     #[test]
     fn toc_heading_ids_match_rendered_ids_when_headings_contain_math() {
-        let md = "## Intro\n\n### Derivation of $\\sinh^{-1} x$\n\n### The Derivative of $y=\\sin^{-1} x$\n\n### The Derivative of $y=\\cos^{-1} x$\n";
+        let md = "## Intro\n\n### Derivation of $\\sinh^{-1} x$\n\n### The Derivative of $y=\\sin^{-1} x$\n\n### The Derivative of $y=\\cos^{-1} x$\n\n### The Roles of $\\varepsilon$ and $\\delta$\n";
         let res = render_markdown(md).expect("render should succeed");
         let ids: Vec<&str> = res.toc.iter().map(|item| item.id.as_str()).collect();
         assert_eq!(
             ids,
             vec![
                 "intro",
-                "derivation-of-",
-                "the-derivative-of-",
-                "the-derivative-of--1"
+                "derivation-of-sinh-1-x",
+                "the-derivative-of-ysin-1-x",
+                "the-derivative-of-ycos-1-x",
+                "the-roles-of-ε-and-δ",
             ]
         );
-        assert_eq!(res.toc[1].text, "Derivation of");
+        assert_eq!(res.toc[1].text, "Derivation of sinh^-1 x");
+        assert_eq!(res.toc[2].text, "The Derivative of y=sin^-1 x");
+        assert_eq!(res.toc[4].text, "The Roles of ε and δ");
         for id in ids {
             assert!(
                 res.html.contains(&format!("id=\"{id}\"")),
-                "rendered HTML should contain heading id {id}"
+                "rendered HTML should contain heading id {id}; got:\n{}",
+                res.html
             );
         }
+    }
+
+    #[test]
+    fn raw_html_policy_reject_applies_even_when_allow_raw_html_is_false() {
+        let md = "Text <span class=\"x\">bad</span>.\n";
+        let options = RenderOptions {
+            allow_raw_html: false,
+            raw_html_policy: RawHtmlPolicy::Reject,
+            ..RenderOptions::default()
+        };
+        let err = render_markdown_with_options(md, &options)
+            .expect_err("RawHtmlPolicy::Reject must reject even when allow_raw_html is false");
+        assert!(matches!(err, RenderError::RawHtmlRejected { .. }));
     }
 
     #[test]

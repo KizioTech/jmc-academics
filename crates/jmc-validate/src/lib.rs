@@ -126,34 +126,34 @@ pub fn parse_yaml_value(raw: &str) -> Result<Value, yaml_serde::Error> {
     })
 }
 
-/// Finds every ```quiz fenced block in a Markdown body.
+/// Finds every fenced `quiz` code block in a Markdown body using the AST so
+/// examples nested inside outer code fences or math blocks are ignored.
 pub fn extract_quiz_blocks(body: &str) -> Vec<QuizBlock> {
-    let lines: Vec<&str> = body.split('\n').collect();
+    let extracted = jmc_render::math::extract_math_segments(body);
+    let options = jmc_render::build_comrak_options(&jmc_render::RenderOptions::default());
+    let arena = Arena::new();
+    let root = parse_document(&arena, &extracted.masked_markdown, &options);
+    extract_quiz_blocks_from_ast(root)
+}
+
+fn extract_quiz_blocks_from_ast<'a>(root: &'a comrak::nodes::AstNode<'a>) -> Vec<QuizBlock> {
     let mut blocks = Vec::new();
-    let mut i = 0;
-    while i < lines.len() {
-        let line = lines[i].strip_suffix('\r').unwrap_or(lines[i]);
-        if line == "```quiz" {
-            let mut j = i + 1;
-            while j < lines.len() {
-                let candidate = lines[j].strip_suffix('\r').unwrap_or(lines[j]);
-                if candidate.starts_with("```") {
-                    break;
-                }
-                j += 1;
-            }
-            if j < lines.len() {
+    for node in root.descendants() {
+        let data = node.data.borrow();
+        if let NodeValue::CodeBlock(ref code) = data.value {
+            if code.fenced
+                && code
+                    .info
+                    .split_whitespace()
+                    .next()
+                    .is_some_and(|lang| lang.eq_ignore_ascii_case("quiz"))
+            {
                 blocks.push(QuizBlock {
-                    start_line: i + 1,
-                    yaml: lines[i + 1..j].join("\n"),
+                    start_line: data.sourcepos.start.line.max(1),
+                    yaml: code.literal.trim_end_matches('\n').to_owned(),
                 });
-                i = j + 1;
-                continue;
             }
-            // Unclosed fence: the reference regex does not match it either.
-            break;
         }
-        i += 1;
     }
     blocks
 }
@@ -243,7 +243,7 @@ pub fn validate_folder(root: &Path) -> io::Result<ValidationReport> {
             paths.push(entry.into_path());
         }
     }
-    paths.sort_by(|a, b| normalize_key(a).cmp(&normalize_key(b)));
+    paths.sort_by_key(|a| normalize_key(a));
 
     // Pass 1: read sources and collect all declared IDs.
     struct SourceFile {
@@ -285,11 +285,13 @@ pub fn validate_folder(root: &Path) -> io::Result<ValidationReport> {
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
         let validation = match &file.source {
-            Ok(source) => {
-                let mut result = validate_source(source, &file_name, &mut seen_ids, &all_ids);
-                result.issues.extend(check_assets(&file.path, root, source));
-                result
-            }
+            Ok(source) => validate_source_with_context(
+                source,
+                &file_name,
+                &mut seen_ids,
+                &all_ids,
+                Some((&file.path, root)),
+            ),
             Err(message) => FileValidation {
                 path: file.path.clone(),
                 issues: vec![message.clone()],
@@ -316,6 +318,16 @@ pub fn validate_source(
     file_name: &str,
     seen_ids: &mut BTreeMap<String, String>,
     all_ids: &BTreeSet<String>,
+) -> FileValidation {
+    validate_source_with_context(source, file_name, seen_ids, all_ids, None)
+}
+
+fn validate_source_with_context(
+    source: &str,
+    file_name: &str,
+    seen_ids: &mut BTreeMap<String, String>,
+    all_ids: &BTreeSet<String>,
+    file_ctx: Option<(&Path, &Path)>,
 ) -> FileValidation {
     let mut issues = Vec::new();
     let mut parsed_front_matter = None;
@@ -390,22 +402,33 @@ pub fn validate_source(
         }
     }
 
+    // Parse the body AST once for raw HTML, heading/code structure, quizzes, and assets.
+    let extracted = jmc_render::math::extract_math_segments(split.body);
+    let options = jmc_render::build_comrak_options(&jmc_render::RenderOptions::default());
+    let arena = Arena::new();
+    let root = parse_document(&arena, &extracted.masked_markdown, &options);
+
     // Raw HTML is not allowed in content (site rule; applied to the body).
     let line_offset = source[..split.body_offset].matches('\n').count();
-    for hit in find_raw_html_hits(split.body) {
+    for (line, snippet) in jmc_render::find_raw_html_snippets(root) {
         issues.push(format!(
             "raw HTML is not allowed at line {}: {}",
-            hit.line + line_offset,
-            hit.snippet
+            line + line_offset,
+            snippet
         ));
     }
 
     // Heading hierarchy and fenced code blocks (docs/markdown-syntax.md §3).
-    issues.extend(check_markdown_structure(split.body, line_offset));
+    issues.extend(check_markdown_structure_in_ast(root, line_offset));
 
-    // Quiz blocks inside the body.
+    // Relative images and internal links when validating from disk.
+    if let Some((file_path, content_root)) = file_ctx {
+        issues.extend(check_assets_in_ast(root, file_path, content_root));
+    }
+
+    // Quiz blocks inside the body (extracted from the AST so nested examples are ignored).
     let mut qids: BTreeSet<String> = BTreeSet::new();
-    for block in extract_quiz_blocks(split.body) {
+    for block in extract_quiz_blocks_from_ast(root) {
         let quiz: Value = match yaml_serde::from_str(&block.yaml) {
             Ok(value) => value,
             Err(err) => {
@@ -478,11 +501,19 @@ pub fn validate_source(
 /// Math segments are masked first so `#` or fences inside maths are never
 /// mistaken for headings or code. The template supplies the page's only H1,
 /// so the body starts at level 2 and may not skip levels.
+#[cfg(test)]
 fn check_markdown_structure(body: &str, line_offset: usize) -> Vec<String> {
     let extracted = jmc_render::math::extract_math_segments(body);
     let options = jmc_render::build_comrak_options(&jmc_render::RenderOptions::default());
     let arena = Arena::new();
     let root = parse_document(&arena, &extracted.masked_markdown, &options);
+    check_markdown_structure_in_ast(root, line_offset)
+}
+
+fn check_markdown_structure_in_ast<'a>(
+    root: &'a comrak::nodes::AstNode<'a>,
+    line_offset: usize,
+) -> Vec<String> {
     let mut issues = Vec::new();
     let mut previous_level: u8 = 1;
     for node in root.descendants() {
@@ -523,19 +554,19 @@ fn check_markdown_structure(body: &str, line_offset: usize) -> Vec<String> {
     issues
 }
 
-/// Checks that images and internal links in a file point at real files.
+/// Checks that images and internal links in a parsed AST point at real files
+/// inside the content root.
 ///
-/// Only relative paths are supported for images; external image URLs are
-/// rejected because the site must not make third-party requests.
-fn check_assets(file_path: &Path, _root: &Path, source: &str) -> Vec<String> {
-    let Some(split) = split_front_matter(source) else {
-        return Vec::new();
-    };
-    let extracted = jmc_render::math::extract_math_segments(split.body);
-    let options = jmc_render::build_comrak_options(&jmc_render::RenderOptions::default());
-    let arena = Arena::new();
-    let root = parse_document(&arena, &extracted.masked_markdown, &options);
+/// Only relative paths are supported for images; external image URLs and paths
+/// escaping the content root are rejected because the site must not make
+/// third-party requests or leak local files.
+fn check_assets_in_ast<'a>(
+    root: &'a comrak::nodes::AstNode<'a>,
+    file_path: &Path,
+    content_root: &Path,
+) -> Vec<String> {
     let base_dir = file_path.parent().unwrap_or_else(|| Path::new("."));
+    let canonical_root = content_root.canonicalize().ok();
     let mut issues = Vec::new();
 
     for node in root.descendants() {
@@ -562,8 +593,19 @@ fn check_assets(file_path: &Path, _root: &Path, source: &str) -> Vec<String> {
                 }
                 let decoded = percent_decode(target);
                 let candidate = base_dir.join(decoded);
-                if !candidate.is_file() {
-                    issues.push(format!("image: file not found: {url}"));
+                match candidate.canonicalize() {
+                    Ok(canonical) if canonical.is_file() => {
+                        if let Some(root_path) = canonical_root.as_deref() {
+                            if !canonical.starts_with(root_path) {
+                                issues.push(format!(
+                                    "image: file is outside the content folder: {url}"
+                                ));
+                            }
+                        }
+                    }
+                    _ => {
+                        issues.push(format!("image: file not found: {url}"));
+                    }
                 }
             }
             NodeValue::Link(link) => {
@@ -660,66 +702,13 @@ fn normalize_key(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct RawHtmlHit {
-    line: usize,
-    snippet: String,
-}
-
-/// Finds raw HTML tags in a Markdown body, ignoring code and maths.
-///
-/// `extract_math_segments` masks maths with internal placeholders first, so a
-/// `<` inside an equation is never mistaken for markup. Autolinks such as
-/// `<https://example.org>` and `<name@example.org>` are parsed by comrak as
-/// links rather than raw HTML and are allowed.
-fn find_raw_html_hits(body: &str) -> Vec<RawHtmlHit> {
+#[cfg(test)]
+fn find_raw_html_hits(body: &str) -> Vec<(usize, String)> {
     let extracted = jmc_render::math::extract_math_segments(body);
     let options = jmc_render::build_comrak_options(&jmc_render::RenderOptions::default());
     let arena = Arena::new();
     let root = parse_document(&arena, &extracted.masked_markdown, &options);
-    let mut hits = Vec::new();
-    for node in root.descendants() {
-        let data = node.data.borrow();
-        let line = data.sourcepos.start.line.max(1);
-        match &data.value {
-            NodeValue::HtmlBlock(block) => {
-                if !block.literal.contains("data-mdlab-math=") {
-                    hits.push(RawHtmlHit {
-                        line,
-                        snippet: summarize(&block.literal),
-                    });
-                }
-            }
-            NodeValue::HtmlInline(literal) => {
-                if literal.contains("data-mdlab-math=") {
-                    continue;
-                }
-                let trimmed = literal.trim();
-                if trimmed.starts_with("</") {
-                    continue;
-                }
-                hits.push(RawHtmlHit {
-                    line,
-                    snippet: summarize(trimmed),
-                });
-            }
-            _ => {}
-        }
-    }
-    hits
-}
-
-fn summarize(raw: &str) -> String {
-    let single_line = raw.split_whitespace().collect::<Vec<_>>().join(" ");
-    let mut out = String::new();
-    for (index, ch) in single_line.chars().enumerate() {
-        if index >= 48 {
-            out.push('…');
-            break;
-        }
-        out.push(ch);
-    }
-    out
+    jmc_render::find_raw_html_snippets(root)
 }
 
 #[cfg(test)]
@@ -751,14 +740,27 @@ mod tests {
     }
 
     #[test]
-    fn flags_raw_html_but_not_autolinks_or_math() {
-        assert!(find_raw_html_hits("<div>bad</div>\n").len() >= 1);
-        assert!(find_raw_html_hits("Text <span class=\"x\">bad</span>\n").len() >= 1);
+    fn flags_raw_html_including_orphan_closing_tags_but_not_autolinks_or_math() {
+        assert!(!find_raw_html_hits("<div>bad</div>\n").is_empty());
+        assert_eq!(
+            find_raw_html_hits("Text <span class=\"x\">bad</span>\n").len(),
+            1
+        );
+        assert_eq!(find_raw_html_hits("Orphan </div>\n").len(), 1);
+        assert_eq!(find_raw_html_hits("Orphan </span>\n").len(), 1);
         assert!(
             find_raw_html_hits("Contact <someone@example.org> or <https://example.org>\n")
                 .is_empty()
         );
         assert!(find_raw_html_hits("Value $a < b$ and `<b>`.\n").is_empty());
+    }
+
+    #[test]
+    fn quiz_blocks_inside_outer_code_fences_are_ignored() {
+        let body = "````markdown\n```quiz\nid: example\n```\n````\n\n```quiz\nid: real\ntype: true-false\nquestion: Ok?\nanswer: true\n```\n";
+        let blocks = extract_quiz_blocks(body);
+        assert_eq!(blocks.len(), 1);
+        assert!(blocks[0].yaml.contains("id: real"));
     }
 
     #[test]

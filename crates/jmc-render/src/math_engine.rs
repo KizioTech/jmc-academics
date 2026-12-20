@@ -80,7 +80,7 @@ impl MathEngineConfig {
         }
     }
 
-    pub(crate) fn render_batch(
+    pub fn render_batch(
         &self,
         segments: &[MathSegment],
     ) -> Result<(&'static str, Vec<MathEngineOutput>), RenderError> {
@@ -375,16 +375,32 @@ pub(crate) fn restore_math_html(
 /// Making them focusable at build time keeps them keyboard-scrollable without
 /// JavaScript and lets the page render without layout-thrashing DOM scans.
 fn focusable_display_math(html: &str) -> String {
-    const CLASS_ATTR: &str = "class=\"katex-display\"";
-    match html.find(CLASS_ATTR) {
-        Some(pos) => {
-            let insert_at = pos + CLASS_ATTR.len();
-            format!(
+    let mut cursor = 0;
+    while let Some(rel) = html[cursor..].find("class=\"") {
+        let attr_start = cursor + rel;
+        let val_start = attr_start + "class=\"".len();
+        let Some(val_rel_end) = html[val_start..].find('"') else {
+            break;
+        };
+        let val_end = val_start + val_rel_end;
+        let classes = &html[val_start..val_end];
+        if classes.split_whitespace().any(|c| c == "katex-display") {
+            let tag_start = html[..attr_start].rfind('<').unwrap_or(0);
+            let tag_end = html[val_end..]
+                .find('>')
+                .map(|r| val_end + r)
+                .unwrap_or(html.len());
+            if html[tag_start..tag_end].contains("tabindex=") {
+                return html.to_owned();
+            }
+            let insert_at = val_end + 1;
+            return format!(
                 "{} tabindex=\"0\"{}",
                 &html[..insert_at],
                 &html[insert_at..]
-            )
+            );
         }
-        None => html.to_owned(),
+        cursor = val_end + 1;
     }
+    html.to_owned()
 }
