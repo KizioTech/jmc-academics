@@ -674,6 +674,14 @@ figure {
   text-align: center;
 }
 
+/* Captions in the book are written as italic paragraphs directly after the
+   figure or table. Center those paragraphs too, including captions inside
+   callouts and multi-image figure rows. */
+.prose p:has(> img):not(:has(> :not(img))) + p:has(> em:only-child),
+.prose .table-scroll + p:has(> em:only-child) {
+  text-align: center;
+}
+
 .prose img {
   display: block;
   margin-inline: auto;
