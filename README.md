@@ -22,14 +22,17 @@ Everything needed to build and run the JMC Academics site. Open **START-HERE.md*
 | `tools/jmc-cli/` | `jmc validate` and `jmc build` command-line tool |
 | `templates/`, `assets/` | Plain HTML page templates, one stylesheet, one script, and local KaTeX files |
 | `package.json`, `package-lock.json` | Build-time Node packages (`katex`, `mathjax-full`) installed with `npm ci` |
-| `ci/validate.yml`, `.github/workflows/validate.yml` | GitHub Actions workflow: installs Node packages, tests the workspace, checks valid/invalid samples, and builds a sample site twice |
+| `.github/workflows/validate.yml` | GitHub Actions workflow: installs Node packages, tests the workspace, checks valid/invalid samples, and builds a sample site twice (the duplicate `ci/validate.yml` was removed on 20 December 2026) |
 
-**Status (19 December 2026).** The Phase 1 static build is implemented: `jmc validate` checks real content against schemas and content rules; `jmc build` validates, renders Markdown and maths at build time, rewrites links and images, applies the page/asset budgets, and writes full pre-rendered pages plus fragments, manifests, search index, sitemap, robots, and redirects. MdLab now consumes the same `jmc-render` crate through a sibling path dependency. The site uses a navy-and-cream JMC Academics identity (open-book mark, serif display headings, blue accents, card-based home/library/note pages) while staying within Phase 1: no quizzes, bookmarks, progress, accounts, or offline UI. `docs/acceptance-checks.md` records what is verified and what remains manual or pending: live-app preview parity, GitHub CI run and test deployment, migration/cutover, screen-reader and physical low-end device checks.
+**Content repository CI:** `jmc-academic-content/.github/workflows/validate.yml` runs on push and pull requests: it checks out both repositories, installs Node packages, builds release `jmc`, then runs `jmc validate .`, `jmc build . --out dist`, and `jmc build . --out dist-drafts --include-drafts`.
+
+**Status (20 December 2026).** The Phase 1 static build is implemented: `jmc validate` checks real content against schemas and content rules; `jmc build` validates, renders Markdown and maths at build time, rewrites links and images, applies the page/asset budgets, and writes full pre-rendered pages plus fragments, manifests, search index, sitemap, robots, redirects, and social metadata. `jmc build --include-drafts` renders drafts too for CI maths/budget checks. The published Trigonometry & Calculus book now has 24 pages (32 content files, all published), with its five oversized chapters split so every page is under 90 KB gzip. MdLab consumes the same `jmc-render` crate through a sibling path dependency. The site uses a navy-and-cream JMC Academics identity (open-book mark, serif display headings, blue accents, card-based home/library/note pages, Open Graph/Twitter image) while staying within Phase 1: no quizzes, bookmarks, progress, accounts, or offline UI. `docs/acceptance-checks.md` records what is verified and what remains manual or pending: live-app preview parity, pushing and running the CI workflows, link-preview check after the real domain is set, test deployment, migration/cutover, screen-reader and physical low-end device checks.
 
 ## Brand assets
 
-- `assets/logo.svg` — full square JMC Academics lockup (navy background, cream monogram and wordmark).
-- `assets/logo-mark.svg` — compact open-book mark used in the site header, footer, and favicon (embedded inline at build time, so no extra request).
+- `assets/logo.svg` - full square JMC Academics lockup (navy background, cream monogram and wordmark).
+- `assets/logo-mark.svg` - compact open-book mark used in the site header, footer, and favicon (embedded inline at build time, so no extra request).
+- `assets/og-image.jpg` - 1200x630 navy/cream social sharing image wired to `og:image` and `twitter:image` on every page (48,620 bytes, embedded in `jmc`).
 
 ## Previewing the site locally
 
@@ -46,5 +49,6 @@ To run `jmc.exe` manually from PowerShell (in this folder):
 ```powershell
 .\target\release\jmc.exe validate ..\jmc-academic-content
 .\target\release\jmc.exe build ..\jmc-academic-content --out dist
+.\target\release\jmc.exe build ..\jmc-academic-content --out dist-drafts --include-drafts
 .\target\release\jmc.exe --help
 ```

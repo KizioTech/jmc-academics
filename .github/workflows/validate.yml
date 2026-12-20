@@ -1,5 +1,5 @@
-# Template: copy to .github/workflows/validate.yml in the `jmc-academics` repository.
-# Action major versions checked 19 December 2026; review them before relying on them.
+# Continuous integration for the jmc-academics workspace.
+# Action major versions checked 20 December 2026; review them before relying on them.
 name: validate
 
 on:
@@ -44,8 +44,3 @@ jobs:
           cargo run --quiet -p jmc-cli -- build samples/content --out dist-a
           cargo run --quiet -p jmc-cli -- build samples/content --out dist-b
           diff -ruN dist-a dist-b
-
-# The content repository (`jmc-academic-content`) needs its own workflow that
-# obtains the `jmc` tool (build it from this repo, or download a release) and runs:
-#   jmc validate .
-# on every push and pull request. Set that up in Step 10.

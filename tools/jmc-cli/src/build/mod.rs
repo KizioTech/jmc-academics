@@ -22,8 +22,8 @@ use sha2::{Digest, Sha256};
 
 use self::assets::{
     BASE_TEMPLATE, HOME_TEMPLATE, KATEX_CSS, KATEX_FONTS, LIBRARY_TEMPLATE, LOGO_MARK_SVG,
-    NOTE_TEMPLATE, NOT_FOUND_TEMPLATE, PAGE_TEMPLATE, REDIRECTS, SEARCH_TEMPLATE, SITE_CSS,
-    SITE_JS,
+    NOTE_TEMPLATE, NOT_FOUND_TEMPLATE, OG_IMAGE, PAGE_TEMPLATE, REDIRECTS, SEARCH_TEMPLATE,
+    SITE_CSS, SITE_JS,
 };
 use self::config::SiteConfig;
 use self::html::{
@@ -169,6 +169,7 @@ pub fn run(
     content_dir: &Path,
     out_dir: &Path,
     previous_manifest: Option<&Path>,
+    include_drafts: bool,
 ) -> Result<Summary, Vec<String>> {
     let root = content_dir.canonicalize().map_err(|err| {
         vec![format!(
@@ -220,7 +221,7 @@ pub fn run(
             ));
             continue;
         };
-        if fm.status != Status::Published {
+        if fm.status != Status::Published && !include_drafts {
             continue;
         }
         let Some(section) = fm.resource_type.url_section() else {
@@ -621,6 +622,7 @@ pub fn run(
     // 10. Static assets.
     files.insert("assets/site.css".to_owned(), SITE_CSS.as_bytes().to_vec());
     files.insert("assets/site.js".to_owned(), SITE_JS.as_bytes().to_vec());
+    files.insert("assets/og-image.jpg".to_owned(), OG_IMAGE.to_vec());
     files.insert(
         "assets/katex/katex.min.css".to_owned(),
         KATEX_CSS.as_bytes().to_vec(),
@@ -1013,7 +1015,14 @@ fn shell_html(
     content: &str,
     lang: &str,
 ) -> String {
-    let _ = config;
+    let og_type = if body_class.starts_with("page-note") {
+        "article"
+    } else {
+        "website"
+    };
+    let og_image = config.absolute_url("/assets/og-image.jpg");
+    let og_image_alt =
+        "JMC Academics: clear notes and worked examples in trigonometry and elementary calculus.";
     fill_template(
         BASE_TEMPLATE,
         &[
@@ -1021,6 +1030,11 @@ fn shell_html(
             ("title", escape_html(title)),
             ("description", escape_attr(description)),
             ("canonical", escape_attr(canonical)),
+            ("site_name", escape_attr(&config.site_name)),
+            ("og_type", og_type.to_owned()),
+            ("og_locale", lang.replace('-', "_")),
+            ("og_image", escape_attr(&og_image)),
+            ("og_image_alt", escape_attr(og_image_alt)),
             ("head_extra", head_extra.to_owned()),
             ("body_class", escape_attr(body_class)),
             ("header", header.to_owned()),

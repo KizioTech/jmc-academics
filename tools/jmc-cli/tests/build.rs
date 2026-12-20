@@ -51,6 +51,18 @@ fn build(content: &Path, out: &Path, previous: Option<&Path>) -> Output {
     command.output().expect("jmc runs")
 }
 
+fn build_with_drafts(content: &Path, out: &Path) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_jmc"))
+        .arg("build")
+        .arg(content)
+        .arg("--out")
+        .arg(out)
+        .arg("--include-drafts")
+        .current_dir(workspace_root())
+        .output()
+        .expect("jmc runs")
+}
+
 fn write(path: &Path, content: &str) {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).expect("create parent directory");
@@ -173,6 +185,7 @@ fn sample_build_produces_contract_layout_and_content() {
         "content/mathematics.calculus.introduction-to-differentiation.toc.json",
         "assets/site.css",
         "assets/site.js",
+        "assets/og-image.jpg",
         "assets/katex/katex.min.css",
         "manifest.json",
         "search-index.json",
@@ -234,6 +247,12 @@ fn sample_build_produces_contract_layout_and_content() {
     assert_eq!(note_page.matches("<h1").count(), 1);
     assert!(note_page.contains("<h1>Introduction to Differentiation</h1>"));
     assert!(note_page.contains("rel=\"canonical\" href=\"https://example.org/notes/mathematics/calculus/introduction-to-differentiation/\""));
+    assert!(note_page.contains("<meta property=\"og:type\" content=\"article\">"));
+    assert!(note_page.contains("<meta property=\"og:site_name\" content=\"JMC Academics\">"));
+    assert!(note_page.contains(
+        "<meta property=\"og:image\" content=\"https://example.org/assets/og-image.jpg\">"
+    ));
+    assert!(note_page.contains("<meta name=\"twitter:card\" content=\"summary_large_image\">"));
     assert!(note_page.contains("class=\"callout callout-definition\""));
     assert!(note_page.contains("<details class=\"callout callout-solution\">"));
     assert!(note_page.contains("class=\"katex\""));
@@ -856,6 +875,12 @@ fn custom_site_settings_control_base_url_and_site_name() {
     assert!(home.contains("<title>Test Maths — Mathematics notes and tutorials</title>"));
     assert!(home.contains("Test Maths"));
     assert!(home.contains("rel=\"canonical\" href=\"https://test.example/\""));
+    assert!(home.contains("<meta property=\"og:type\" content=\"website\">"));
+    assert!(home.contains("<meta property=\"og:site_name\" content=\"Test Maths\">"));
+    assert!(home.contains(
+        "<meta property=\"og:image\" content=\"https://test.example/assets/og-image.jpg\">"
+    ));
+    assert!(home.contains("<meta name=\"twitter:card\" content=\"summary_large_image\">"));
     let robots = fs::read_to_string(out.join("robots.txt")).expect("robots");
     assert!(robots.contains("Sitemap: https://test.example/sitemap.xml"));
 }
@@ -881,6 +906,64 @@ fn refuses_to_overwrite_the_content_folder_and_reports_bad_usage() {
     let unknown = run_jmc(["build", "x", "--out", "y", "--wat"]);
     assert_eq!(unknown.status.code(), Some(2));
     assert!(stderr(&unknown).contains("unknown option"));
+}
+
+#[test]
+fn include_drafts_renders_draft_resources_and_reports_their_math_errors() {
+    let temp = minimal_content();
+    write(
+        &temp.path().join("Mathematics/calculus/beta.md"),
+        &note(
+            "mathematics.calculus.beta",
+            "Beta Draft",
+            "notes",
+            "draft",
+            "## Draft\n\nMath $\\sech x + \\csch x + \\arcsec x$.\n",
+            "order: 2\n",
+        ),
+    );
+    let out_dir = tempfile::tempdir().expect("temp dir");
+    let published_out = out_dir.path().join("published");
+    let output = build(temp.path(), &published_out, None);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(published_out
+        .join("notes/mathematics/calculus/alpha/index.html")
+        .is_file());
+    assert!(!published_out
+        .join("notes/mathematics/calculus/beta/index.html")
+        .exists());
+
+    let draft_out = out_dir.path().join("drafts");
+    let output = build_with_drafts(temp.path(), &draft_out);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(draft_out
+        .join("notes/mathematics/calculus/beta/index.html")
+        .is_file());
+    let fragment = fs::read_to_string(draft_out.join("content/mathematics.calculus.beta.html"))
+        .expect("draft fragment");
+    assert!(fragment.contains("class=\"katex\""));
+
+    // Draft math errors surface only when drafts are included.
+    write(
+        &temp.path().join("Mathematics/calculus/beta.md"),
+        &note(
+            "mathematics.calculus.beta",
+            "Beta Draft",
+            "notes",
+            "draft",
+            "## Draft\n\nBad $\\definitelyNotACommand$.\n",
+            "order: 2\n",
+        ),
+    );
+    let bad_out = out_dir.path().join("bad");
+    let output = build_with_drafts(temp.path(), &bad_out);
+    assert!(!output.status.success());
+    assert!(
+        stderr(&output).contains("could not be rendered by katex"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(!bad_out.exists());
 }
 
 #[test]

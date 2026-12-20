@@ -140,13 +140,20 @@ const KATEX_NODE_SCRIPT: &str = r#"
 const fs = require("fs");
 const katex = require("katex");
 const input = JSON.parse(fs.readFileSync(0, "utf8"));
+// KaTeX has no built-in reciprocal hyperbolic or inverse secant functions.
+const macros = {
+  "\\sech": "\\operatorname{sech}",
+  "\\csch": "\\operatorname{csch}",
+  "\\arcsec": "\\operatorname{arcsec}"
+};
 const results = (input.items || []).map((item) => {
   try {
     const html = katex.renderToString(item.tex, {
       displayMode: Boolean(item.display),
       throwOnError: true,
       strict: "ignore",
-      trust: false
+      trust: false,
+      macros
     });
     return { id: item.id, html, error: null };
   } catch (err) {
@@ -169,6 +176,11 @@ const adaptor = liteAdaptor();
 RegisterHTMLHandler(adaptor);
 const texInput = new TeX({
   packages: AllPackages.filter((p) => p !== "noundefined"),
+  macros: {
+    sech: "\\operatorname{sech}",
+    csch: "\\operatorname{csch}",
+    arcsec: "\\operatorname{arcsec}"
+  },
   formatError: (_jax, err) => { throw err; }
 });
 const svgOutput = new SVG({ fontCache: "none" });

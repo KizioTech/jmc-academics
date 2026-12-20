@@ -1,10 +1,10 @@
 # Build output
 
-**Status: v0.2 (19 December 2026).** What `jmc build <content-folder> --out <dir> [--previous-manifest <manifest.json>]` produces. It is the implemented contract between the build tool, the web templates (`docs/web-design.md`), and, later, the offline packages. Anything not listed here is not part of Phase 1 output.
+**Status: v0.3 (20 December 2026).** What `jmc build <content-folder> --out <dir> [--previous-manifest <manifest.json>] [--include-drafts]` produces. It is the implemented contract between the build tool, the web templates (`docs/web-design.md`), and, later, the offline packages. Anything not listed here is not part of Phase 1 output.
 
 ## 1. Rules
 
-1. **Only `status: published` page-bearing resources are built.** Drafts and `reviewed` files never reach `dist/`. Every library file is validated, including drafts and non-page types.
+1. **Only `status: published` page-bearing resources are built.** Drafts and `reviewed` files never reach `dist/`. Every library file is validated, including drafts and non-page types. `--include-drafts` is a verification mode for CI and local checks: it renders draft and reviewed page-bearing resources as well, so their maths and page budgets are checked; it does not change front matter or publish anything.
 2. **The build validates first.** If any library file is invalid, the build fails and writes nothing; an existing output folder is left untouched. If a build succeeds, it replaces the output folder completely, so stale files from earlier builds are removed.
 3. **Deterministic.** The same input produces the same bytes; no timestamps are written. The manifest's `build` field is the short git commit of the content folder (`git -C <folder> rev-parse --short HEAD`), or `"local"` when git is unavailable.
 4. **No network access during the build.** Node/npm packages are installed ahead of time (`npm ci`); the build runs local `node` only.
@@ -28,6 +28,7 @@ dist/
 ├── assets/
 │   ├── site.css
 │   ├── site.js
+│   ├── og-image.jpg            1200x630 social sharing image (Open Graph / Twitter)
 │   ├── katex/
 │   │   ├── katex.min.css
 │   │   └── fonts/*.woff2        all 20 vendored KaTeX woff2 fonts
@@ -51,7 +52,7 @@ For each built resource with ID `subject.topic.slug`:
 | :-- | :-- | :-- |
 | Fragment | `content/<id>.html` | Sanitised HTML of the body: maths pre-rendered to KaTeX HTML + MathML, heading IDs kept (Comrak's anchor links removed), callouts as final markup, code/tables/images rewritten. No `<html>`, `<header>`, or footer. Quiz blocks are omitted. |
 | Table of contents | `content/<id>.toc.json` | Pretty-printed JSON array of `{ "level": 2, "id": "the-idea", "text": "The idea" }` for `h2` and `h3` headings only |
-| Page | `notes/.../index.html` or `tutorials/.../index.html` | Templates + fragment + TOC + metadata + related + previous/next; `<html lang>` from front matter; canonical URL from `base_url` + resource URL |
+| Page | `notes/.../index.html` or `tutorials/.../index.html` | Templates + fragment + TOC + metadata + related + previous/next; `<html lang>` from front matter; canonical URL from `base_url` + resource URL; Open Graph `article` and Twitter card metadata |
 
 Which URL section and output applies:
 
@@ -121,7 +122,7 @@ One entry per built resource, sorted by `id`. Optional fields (`academic_level`,
 
 - Contains only title, description, subject, topic, type, tags, and heading texts (the same `h2`/`h3` entries as the TOC, in order). **No body text in Phase 1.**
 - Entries are the same built resources as the manifest, in the same ID order.
-- Target is under 100 KB raw for the whole library (not enforced by the build). Real content (8 resources): 7.78 KB raw / 1.65 KB gzip.
+- Target is under 100 KB raw for the whole library (not enforced by the build). Real content (32 resources): 26.13 KB raw / 4.05 KB gzip.
 
 ## 6. Images
 
@@ -138,6 +139,8 @@ One entry per built resource, sorted by `id`. Optional fields (`academic_level`,
 | `robots.txt` | `User-agent: *`, `Allow: /`, and `Sitemap: <base_url>/sitemap.xml` |
 | `_redirects` | Copied from the embedded `assets/_redirects` source (which mirrors `docs/old-site-migration.md` section 5). Build validates every non-comment line as `<from> <to> [status]` with a leading-slash path and an allowed status (200/301/302/303/307/308/404) |
 | `404.html` | Rendered from the template with site chrome, `Page not found`, a search form, and a Library link; hosts serve it for unknown paths |
+| Head metadata | Every full page gets `og:site_name`, `og:type` (`article` for note pages, `website` otherwise), `og:locale`, `og:title`, `og:description`, `og:url` (canonical), `og:image` (absolute `assets/og-image.jpg`), image width/height/alt, and matching `twitter:card` (`summary_large_image`), title, description, and image tags |
+| `assets/og-image.jpg` | Embedded 1200x630 JPEG (48,620 bytes) used as the social sharing image on every page |
 
 ## 8. Build settings
 
@@ -174,17 +177,19 @@ source_url = "https://github.com/KizioTech/jmc-academics"  # footer "Source code
 
 ## 10. Order of work in the build
 
-1. Validate the whole content folder; load `jmc.toml` and the math engine; collect published page-bearing resources (sorted by ID) and `pages/*.md`.
+1. Validate the whole content folder; load `jmc.toml` and the math engine; collect published page-bearing resources (sorted by ID) and `pages/*.md` (with `--include-drafts`, also draft and reviewed page-bearing resources).
 2. Render each resource fragment and TOC, and each static page, with `RenderOptions::publishing()` plus the configured math engine. Record quiz/maths errors.
 3. Rewrite links and images and write image assets in memory.
 4. Build `manifest.json`, `search-index.json`, and apply `--previous-manifest` if supplied.
 5. Build fragment/TOC files, home, library, search, 404, static and resource pages into memory.
-6. Validate `_redirects`, build `sitemap.xml` and `robots.txt`, embed CSS/JS/KaTeX assets and fonts.
+6. Validate `_redirects`, build `sitemap.xml` and `robots.txt`, embed CSS/JS/OG image/KaTeX assets and fonts.
 7. Enforce every budget; on any error return without touching the output directory.
 8. Replace the output directory with the completed file set.
-9. Determinism is checked by building twice and comparing outputs (`build_is_deterministic_and_cleans_stale_files`; fresh sample and real builds also matched byte for byte on 19 December 2026).
+9. Determinism is checked by building twice and comparing outputs (`build_is_deterministic_and_cleans_stale_files`; fresh sample and real builds also matched byte for byte on 19 and 20 December 2026).
 
-## 11. Verified build sizes (19 December 2026)
+## 11. Verified build sizes (20 December 2026)
 
-- `samples/content`: 1 resource, 5 pages, 0 images, 35 files, 358,917 bytes.
-- `jmc-academic-content`: 16 files validated (8 published notes built, 8 drafts omitted), 8 resources, 12 pages (home, library, search, 404, 8 notes), 15 images, 71 files, 9,513,707 bytes.
+- `samples/content`: 1 resource, 5 pages, 0 images, 36 files, 443,640 bytes.
+- `jmc-academic-content`: 32 files validated (all 32 published, including the split Trigonometry & Calculus book), 32 resources, 36 pages (home, library, search, 404, 32 notes), 158 images, 287 files, 68,437 KB. `--include-drafts` produces the same 287 files because no draft resources remain. Two fresh builds were byte-identical (tree hash `6686d968ac794768`).
+- Largest page after the book split: `differentiation-hyperbolic-and-higher-order` at 81.40 KB gzip / 1,841.11 KB raw (limit 100 KB); next `review-exercise-answers` 79.68 KB gzip, `differentiation-techniques` 77.80 KB gzip. Every HTML page is under the 90 KB target.
+- Internal link audit over the 36 built pages: 489 internal links and 11 same-page anchors, 0 missing pages, 0 missing anchors.

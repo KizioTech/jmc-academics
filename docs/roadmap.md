@@ -71,7 +71,7 @@ There are no calendar dates on purpose. This is a one-person project and the rea
 - [ ] `cargo test --workspace` passes.
 - [ ] `jmc validate samples/content` exits 0.
 - [ ] `jmc validate samples/invalid` exits non-zero and reports 7 failing files, with the duplicate reported on `duplicate-id-b.md`.
-- [ ] CI (`ci/validate.yml`) is green on GitHub.
+- [ ] CI (`.github/workflows/validate.yml`) is green on GitHub.
 
 **Risk:** YAML crate choice (the original `serde_yaml` is archived). Response: pick a maintained crate at the start and note it in `decisions.md`.
 
@@ -106,7 +106,7 @@ Two parts, done in this order.
 
 ### M5: Live on a test URL (M)
 
-- Workflow in `jmc-academics` (from `ci/validate.yml`) and a workflow in `jmc-academic-content` that runs `jmc validate`.
+- Workflow in `jmc-academics` (`.github/workflows/validate.yml`) and a workflow in `jmc-academic-content` that validates, builds, and renders drafts (added 20 December 2026).
 - Static host project created, publishing `dist/` on a temporary test URL.
 - Hosting provider decided and recorded.
 

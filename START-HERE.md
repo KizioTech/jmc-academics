@@ -167,8 +167,8 @@ Only `status: published` files are built. Drafts never reach `dist/`.
 
 **Do**
 
-1. Copy `ci/validate.yml` to `.github/workflows/validate.yml` in `jmc-academics`, adjust action versions to current ones, and push. Fix anything red.
-2. In `jmc-academic-content`, add a workflow that fetches the `jmc` tool and runs `jmc validate` on every push and pull request.
+1. `.github/workflows/validate.yml` in `jmc-academics` is the workflow (the old `ci/validate.yml` template was removed on 20 December 2026), with action versions checked on 20 December 2026. Push both repositories and fix anything red.
+2. `jmc-academic-content/.github/workflows/validate.yml` checks out both repositories, builds `jmc`, and runs `jmc validate`, `jmc build`, and `jmc build --include-drafts` on every push and pull request. It was added on 20 December 2026 and needs the pending `jmc-academics` commit pushed before its first green run.
 3. Create a static-hosting project (Cloudflare Pages, Netlify, or GitHub Pages) that builds and publishes `dist/` + the web app. Use its **temporary test URL**, not your real domain.
 
 **Done when:** a change pushed to the content repo is validated automatically, and a valid change appears on the test URL.

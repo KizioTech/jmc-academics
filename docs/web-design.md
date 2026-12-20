@@ -1,6 +1,6 @@
 # Web design: navy academic
 
-**Status: v0.3 (19 December 2026).** The implemented spec for Step 9 of `START-HERE.md`, refreshed with the navy/blue JMC Academics identity and open-book logo. It uses **full pre-rendered pages** (open item 6, decided 19 December 2026): plain HTML templates, one CSS file, one small JS file, and no front-end build step. Design decisions A-F are settled in section 11.
+**Status: v0.4 (20 December 2026).** The implemented spec for Step 9 of `START-HERE.md`, refreshed with the navy/blue JMC Academics identity, open-book logo, and Open Graph / Twitter card metadata. It uses **full pre-rendered pages** (open item 6, decided 19 December 2026): plain HTML templates, one CSS file, one small JS file, and no front-end build step. Design decisions A-F are settled in section 11.
 
 The goal is a site that does one job: let a student read, find, and print mathematics, quickly, on a cheap phone, at 3 a.m.
 
@@ -177,11 +177,11 @@ Phase 1 PDF export is the browser's print function (blueprint 9.4). The **Downlo
 
 **Performance budget (settled 19 December 2026, open item 10)**
 
-| Item | Limit | Measured on real content (19 Dec 2026) |
+| Item | Limit | Measured on real content (20 Dec 2026) |
 | :-- | :-- | :-- |
-| HTML of a note, gzip | 100 KB | Largest 64.03 KB gz (`trigonometric-functions`, 1,381.8 KB raw); next 55.63 KB (`counting-techniques`), 29.64 KB (`exponential-and-logarithmic-functions`) |
-| Site CSS, gzip | 30 KB | 6.83 KB gz (31.75 KB raw) |
-| Site JS, gzip | 30 KB | 2.17 KB gz (7.09 KB raw) |
+| HTML page, gzip | 100 KB | Largest 81.40 KB gz (`differentiation-hyperbolic-and-higher-order`, 1,841.11 KB raw) after the book split; next 79.68 KB (`review-exercise-answers`), 77.80 KB (`differentiation-techniques`). All 36 pages under 90 KB gz |
+| Site CSS, gzip | 30 KB | 6.84 KB gz (31.75 KB raw) |
+| Site JS, gzip | 30 KB | 2.18 KB gz (7.09 KB raw) |
 | KaTeX CSS, gzip | 30 KB | 3.54 KB gz (24.21 KB raw) |
 | Any single image, raw | 200 KB | Largest 193.54 KB (`permutations.png`, 198,190 bytes after processing) |
 | Single SVG, raw | 110 KB | Largest 101.25 KB (`complementstreetmap2.svg`, 103,675 bytes) |
@@ -189,7 +189,7 @@ Phase 1 PDF export is the browser's print function (blueprint 9.4). The **Downlo
 | All KaTeX fonts, raw total | 300 KB | 253.70 KB (259,792 bytes, 20 woff2 files) |
 | Third-party requests | 0 | 0 external requests in the browser network audits before and after the redesign |
 
-Search index target (not enforced by the build): under 100 KB raw; real content measures 7.78 KB raw / 1.65 KB gzip. `jmc build` fails when any page, stylesheet, script, KaTeX file, image, or SVG exceeds its enforced budget. HTML/CSS/JS/KaTeX CSS are measured gzip-compressed; images, SVGs, and fonts are measured raw.
+Search index target (not enforced by the build): under 100 KB raw; real content (32 resources) measures 26.13 KB raw / 4.05 KB gzip. `jmc build` fails when any page, stylesheet, script, KaTeX file, image, or SVG exceeds its enforced budget. HTML/CSS/JS/KaTeX CSS are measured gzip-compressed; images, SVGs, and fonts are measured raw.
 
 **Lighthouse mobile (redesigned final build, 19 December 2026):** home 97/100/100/100, library 99/100/100/100, `trigonometric-functions` 91/100/100/100 (performance/accessibility/best-practices/SEO). FCP/LCP 0.8-1.3s, TBT 130-360ms, CLS 0, 12-120 KiB transferred over 3-6 requests. Performance varies between runs.
 
@@ -215,11 +215,14 @@ assets/
   site.js         search, PDF button, print handlers, wide TOC opening (2.17 KB gz)
   logo.svg        full square navy/cream JMC Academics lockup (repository brand asset)
   logo-mark.svg   open-book mark embedded inline in header/footer and used for the favicon
+  og-image.jpg    1200x630 navy JMC Academics social sharing image (Open Graph / Twitter)
   _redirects      redirect rules copied to dist/_redirects
   katex/          katex.min.css and fonts/*.woff2 (20 files)
 ```
 
-Templates, CSS, JS, the logo mark, KaTeX assets, and `_redirects` are embedded in the `jmc` binary. The full `assets/logo.svg` lockup is kept in the repository for external use and is not requested by the site itself. The templates are plain HTML with placeholders filled in by `jmc build`. There is no front-end build step and no runtime framework.
+Templates, CSS, JS, the logo mark, the OG image, KaTeX assets, and `_redirects` are embedded in the `jmc` binary. The full `assets/logo.svg` lockup is kept in the repository for external use and is not requested by the site itself. The templates are plain HTML with placeholders filled in by `jmc build`. There is no front-end build step and no runtime framework.
+
+**Head metadata (20 December 2026):** every full page includes `<title>`, description, canonical URL, Open Graph tags (`og:site_name`, `og:type` = `article` on notes and `website` elsewhere, `og:locale`, `og:title`, `og:description`, `og:url`, `og:image` with width/height/alt), and Twitter card tags (`twitter:card = summary_large_image`, title, description, image, image alt). `og:image` and `twitter:image` use the absolute `/assets/og-image.jpg` URL built from `base_url`; the 48,620-byte JPEG is served from the site's own `assets/` folder, so no third-party request is introduced.
 
 ## 11. Design decisions (settled 19 December 2026)
 
@@ -231,3 +234,4 @@ Templates, CSS, JS, the logo mark, KaTeX assets, and `_redirects` are embedded i
 | D | Dark mode toggle | No; follow `prefers-color-scheme` |
 | E | Site name, logo, wordmark | Cream open-book mark beside the "JMC Academics" wordmark. The mark is embedded inline from `assets/logo-mark.svg` in the header and footer, and the favicon is an inline data-SVG in `base.html` (no extra request). The full square navy/cream lockup lives in `assets/logo.svg` |
 | F | Language switcher | None; one language per site/page, set on `<html lang>` from front matter |
+| G | Link preview metadata | Open Graph and Twitter `summary_large_image` tags on every page, with a local 1200x630 JPEG (`assets/og-image.jpg`) as the image. URLs derive from `base_url`, so the final domain is set at cutover |

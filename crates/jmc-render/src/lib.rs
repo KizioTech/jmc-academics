@@ -903,6 +903,40 @@ front: Missing back field
     }
 
     #[test]
+    fn reciprocal_and_inverse_hyperbolic_macros_render_in_both_engines() {
+        let md = "Inline $\\sech x$, $\\csch x$, and $\\arcsec x$.\n\n$$\n\\frac{d}{dx}\\sech x = -\\sech x\\tanh x\n$$\n";
+
+        let katex_opts = RenderOptions {
+            math_output: MathOutputMode::Html,
+            math_engine: Some(MathEngineConfig::katex_node()),
+            ..RenderOptions::publishing()
+        };
+        let katex_res =
+            render_markdown_with_options(md, &katex_opts).expect("katex HTML render succeeds");
+        assert!(
+            katex_res.math_issues.is_empty(),
+            "{:?}",
+            katex_res.math_issues
+        );
+        assert!(katex_res.html.contains("class=\"katex\""));
+        assert!(!katex_res.html.contains("Math error"));
+
+        let mathjax_opts = RenderOptions {
+            math_output: MathOutputMode::Html,
+            math_engine: Some(MathEngineConfig::mathjax_node()),
+            ..RenderOptions::publishing()
+        };
+        let mathjax_res =
+            render_markdown_with_options(md, &mathjax_opts).expect("mathjax HTML render succeeds");
+        assert!(
+            mathjax_res.math_issues.is_empty(),
+            "{:?}",
+            mathjax_res.math_issues
+        );
+        assert!(mathjax_res.html.contains("<svg"));
+    }
+
+    #[test]
     fn custom_in_process_math_engine_works_for_both_modes() {
         struct StubEngine;
         impl MathHtmlEngine for StubEngine {

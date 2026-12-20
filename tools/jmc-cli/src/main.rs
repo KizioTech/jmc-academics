@@ -10,11 +10,14 @@ jmc - JMC Academics content tool
 
 USAGE:
     jmc validate <folder>
-    jmc build <folder> --out <dir> [--previous-manifest <manifest.json>]
+    jmc build <folder> --out <dir> [--previous-manifest <manifest.json>] [--include-drafts]
 
 COMMANDS:
     validate <folder>    Check every Markdown file under <folder>
     build <folder>       Validate and build the static site into --out
+
+OPTIONS:
+    --include-drafts     Also build and render draft resources (for checks only)
 ";
 
 fn main() -> ExitCode {
@@ -93,12 +96,13 @@ fn build_command(args: &[String]) -> ExitCode {
     let mut folder: Option<PathBuf> = None;
     let mut out: Option<PathBuf> = None;
     let mut previous_manifest: Option<PathBuf> = None;
+    let mut include_drafts = false;
     let mut index = 0;
     while index < args.len() {
         match args[index].as_str() {
             "--out" => {
                 let Some(value) = args.get(index + 1) else {
-                    eprintln!("usage: jmc build <folder> --out <dir> [--previous-manifest <manifest.json>]");
+                    eprintln!("usage: jmc build <folder> --out <dir> [--previous-manifest <manifest.json>] [--include-drafts]");
                     return ExitCode::from(2);
                 };
                 out = Some(PathBuf::from(value));
@@ -106,11 +110,15 @@ fn build_command(args: &[String]) -> ExitCode {
             }
             "--previous-manifest" => {
                 let Some(value) = args.get(index + 1) else {
-                    eprintln!("usage: jmc build <folder> --out <dir> [--previous-manifest <manifest.json>]");
+                    eprintln!("usage: jmc build <folder> --out <dir> [--previous-manifest <manifest.json>] [--include-drafts]");
                     return ExitCode::from(2);
                 };
                 previous_manifest = Some(PathBuf::from(value));
                 index += 2;
+            }
+            "--include-drafts" => {
+                include_drafts = true;
+                index += 1;
             }
             value if value.starts_with('-') => {
                 eprintln!("jmc build: unknown option '{value}'\n\n{USAGE}");
@@ -118,7 +126,7 @@ fn build_command(args: &[String]) -> ExitCode {
             }
             value => {
                 if folder.is_some() {
-                    eprintln!("usage: jmc build <folder> --out <dir> [--previous-manifest <manifest.json>]");
+                    eprintln!("usage: jmc build <folder> --out <dir> [--previous-manifest <manifest.json>] [--include-drafts]");
                     return ExitCode::from(2);
                 }
                 folder = Some(PathBuf::from(value));
@@ -127,11 +135,11 @@ fn build_command(args: &[String]) -> ExitCode {
         }
     }
     let (Some(folder), Some(out)) = (folder, out) else {
-        eprintln!("usage: jmc build <folder> --out <dir> [--previous-manifest <manifest.json>]");
+        eprintln!("usage: jmc build <folder> --out <dir> [--previous-manifest <manifest.json>] [--include-drafts]");
         return ExitCode::from(2);
     };
 
-    match build::run(&folder, &out, previous_manifest.as_deref()) {
+    match build::run(&folder, &out, previous_manifest.as_deref(), include_drafts) {
         Ok(summary) => {
             println!(
                 "Built {} resource(s), {} page(s), {} image(s) to {} ({} files, {} KB)",
