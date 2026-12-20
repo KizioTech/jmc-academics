@@ -71,7 +71,7 @@ There are no calendar dates on purpose. This is a one-person project and the rea
 - [ ] `cargo test --workspace` passes.
 - [ ] `jmc validate samples/content` exits 0.
 - [ ] `jmc validate samples/invalid` exits non-zero and reports 7 failing files, with the duplicate reported on `duplicate-id-b.md`.
-- [ ] CI (`.github/workflows/validate.yml`) is green on GitHub.
+- [x] CI (`.github/workflows/validate.yml`) is green on GitHub. *(Run `50642471441`, 20 December 2026.)*
 
 **Risk:** YAML crate choice (the original `serde_yaml` is archived). Response: pick a maintained crate at the start and note it in `decisions.md`.
 
