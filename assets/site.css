@@ -629,8 +629,9 @@ figure {
 }
 
 .table-scroll {
+  width: fit-content;
   max-width: 100%;
-  margin-bottom: var(--space-3);
+  margin: 0 auto var(--space-3);
   overflow-x: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -644,6 +645,7 @@ figure {
 .prose table {
   width: max-content;
   max-width: 100%;
+  margin-inline: auto;
   border-collapse: collapse;
   font-size: 0.95em;
 }
@@ -661,7 +663,20 @@ figure {
   font-weight: 700;
 }
 
+.prose figure {
+  margin-inline: auto;
+  text-align: center;
+}
+
+.prose figcaption {
+  margin-top: 0.4rem;
+  color: var(--muted);
+  text-align: center;
+}
+
 .prose img {
+  display: block;
+  margin-inline: auto;
   border-radius: var(--radius);
 }
 

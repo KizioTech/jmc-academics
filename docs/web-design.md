@@ -129,8 +129,8 @@ Titles after the tag appear next to the label. Callouts are tinted, rounded boxe
 ### 6.3 Code, tables, images
 
 - Code blocks: monospace, `--surface` background, horizontal scroll, no syntax-highlighting scripts (highlight at build time later, if wanted).
-- Tables: wrapped at build time in `<div class="table-scroll" tabindex="0">` with `overflow-x: auto` and a visible `:focus-visible` outline, so wide tables scroll in their own box and can be scrolled by keyboard without JavaScript. Header row bold; no zebra stripes needed.
-- Images: `max-width: 100%`, `height: auto`; the build rewrites local images to `/assets/images/...` and adds explicit `width` and `height` where known, plus `loading="lazy" decoding="async"`. Alt text is required by the validator.
+- Tables: wrapped at build time in `<div class="table-scroll" tabindex="0">` with `overflow-x: auto` and a visible `:focus-visible` outline, so wide tables scroll in their own box and can be scrolled by keyboard without JavaScript. The scroll box hugs narrow tables and is always horizontally centered on the page (`width: fit-content; margin-inline: auto`, with `margin-inline: auto` on the table itself as fallback); wide tables stay within the content width and scroll. Header row bold; no zebra stripes needed.
+- Images and figures: `max-width: 100%`, `height: auto`; the build rewrites local images to `/assets/images/...` and adds explicit `width` and `height` where known, plus `loading="lazy" decoding="async"`. Standalone images, `<figure>` blocks, and `<figcaption>` captions are always horizontally centered (`display: block; margin-inline: auto` on images, centered figure text and captions). Alt text is required by the validator.
 
 ### 6.4 Buttons
 
