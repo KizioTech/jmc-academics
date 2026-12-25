@@ -36,13 +36,30 @@ Everything needed to build and run the JMC Academics site. Open **START-HERE.md*
 
 ## Previewing the site locally
 
-`target\release\jmc.exe` is a **command-line tool, not a windowed app**. Double-clicking it just prints usage and closes. Use the preview launcher instead:
+`target/release/jmc` (`target\release\jmc.exe` on Windows) is a **command-line tool, not a windowed app**. Use the preview launcher instead:
+
+**Linux / macOS:**
+
+- Run `./preview.sh` in this folder. It validates/builds `../jmc-academic-content` into `dist/`, starts a local HTTP server, and opens `http://127.0.0.1:4173/` in your browser. Keep the terminal open while previewing; press `Ctrl+C` to stop.
+- Preview the sample content instead: `./preview.sh --content samples/content --port 4174`.
+- Start the server without opening a browser: add `--no-open`.
+
+**Windows:**
 
 - **Double-click `preview.cmd`** in this folder, or run `.\preview.cmd` in PowerShell. It validates/builds `..\jmc-academic-content` into `dist\`, starts a local HTTP server, and opens `http://127.0.0.1:4173/` in your browser. Keep the window open while previewing; press `Ctrl+C` to stop.
 - Preview the sample content instead: `.\preview.cmd -Content samples\content -Port 4174`.
 - If you only want the server without opening a browser, add `-NoOpen`.
 
-The build needs the local Node packages in `node_modules\` (the launcher runs `npm ci` if they are missing). Do not open `dist\index.html` directly from disk: the site uses root-relative URLs and needs a local server, which `preview.cmd` provides.
+The build needs the local Node packages in `node_modules/` (both launchers run `npm ci` if they are missing). Do not open `dist/index.html` directly from disk: the site uses root-relative URLs and needs a local server, which the preview launcher (or `npm run preview`) provides.
+
+To run `jmc` manually from Linux / macOS (in this folder):
+
+```bash
+./target/release/jmc validate ../jmc-academic-content
+./target/release/jmc build ../jmc-academic-content --out dist
+./target/release/jmc build ../jmc-academic-content --out dist-drafts --include-drafts
+./target/release/jmc --help
+```
 
 To run `jmc.exe` manually from PowerShell (in this folder):
 

@@ -29,7 +29,7 @@ const types = {
 const compressible = new Set(['.html', '.css', '.js', '.json', '.svg', '.xml', '.txt']);
 
 if (!fs.existsSync(path.join(root, 'index.html'))) {
-  console.error(`No built site found at ${root}. Run preview.cmd (or jmc build) first.`);
+  console.error(`No built site found at ${root}. Run ./preview.sh (Linux/macOS), preview.cmd (Windows), or jmc build first.`);
   process.exit(1);
 }
 
@@ -103,7 +103,7 @@ function openInBrowser(url) {
 
 server.on('error', (error) => {
   if (error.code === 'EADDRINUSE') {
-    console.error(`Port ${port} is already in use. Try another port, for example: preview.cmd -Port 4174`);
+    console.error(`Port ${port} is already in use. Try another port, for example: ./preview.sh --port 4174 (or preview.cmd -Port 4174 on Windows)`);
   } else {
     console.error(error.message);
   }

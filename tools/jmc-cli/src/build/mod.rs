@@ -530,6 +530,8 @@ pub fn run(
     // Home.
     let ordered = library_order(&rendered);
     let start_here = start_here_html(&ordered);
+    let subject_links = subject_links_html(&ordered);
+    let library_stats = library_stats_html(&ordered);
     let home_content = fill_template(
         HOME_TEMPLATE,
         &[
@@ -538,7 +540,9 @@ pub fn run(
                 "tagline",
                 "Clear mathematics notes and tutorials, free to read and easy to print.".to_owned(),
             ),
+            ("library_stats", library_stats),
             ("start_here", start_here),
+            ("subject_links", subject_links),
         ],
     );
     let home_html = shell_html(
@@ -1274,14 +1278,91 @@ fn resource_list_items(items: &[&Rendered]) -> String {
     out
 }
 
+fn library_stats_html(ordered: &[&Rendered]) -> String {
+    if ordered.is_empty() {
+        return String::new();
+    }
+    let subjects: BTreeSet<&str> = ordered
+        .iter()
+        .map(|item| item.meta.subject.as_str())
+        .collect();
+    let topics: BTreeSet<(&str, &str)> = ordered
+        .iter()
+        .map(|item| (item.meta.subject.as_str(), item.meta.topic.as_str()))
+        .collect();
+    let resource_word = if ordered.len() == 1 {
+        "resource"
+    } else {
+        "resources"
+    };
+    let subject_word = if subjects.len() == 1 {
+        "subject"
+    } else {
+        "subjects"
+    };
+    let topic_word = if topics.len() == 1 { "topic" } else { "topics" };
+    format!(
+        "{} {} &middot; {} {} &middot; {} {} in the catalogue",
+        ordered.len(),
+        resource_word,
+        subjects.len(),
+        subject_word,
+        topics.len(),
+        topic_word
+    )
+}
+
 fn start_here_html(ordered: &[&Rendered]) -> String {
     if ordered.is_empty() {
         return String::new();
     }
     let picks: Vec<&Rendered> = ordered.iter().take(4).copied().collect();
     format!(
-        "<section class=\"start-here\" aria-labelledby=\"start-here-heading\">\n<div class=\"section-head\">\n<h2 id=\"start-here-heading\">Start here</h2>\n<a class=\"view-all\" href=\"/library/\">Browse the library <span aria-hidden=\"true\">&rarr;</span></a>\n</div>\n<ul class=\"resource-list\">\n{}</ul>\n</section>",
+        "<section class=\"start-here\" aria-labelledby=\"start-here-heading\">\n<div class=\"section-head\">\n<p class=\"eyebrow\">Begin reading</p>\n<h2 id=\"start-here-heading\">Start here</h2>\n<a class=\"view-all\" href=\"/library/\">Browse the library <span aria-hidden=\"true\">&rarr;</span></a>\n</div>\n<ul class=\"resource-list\">\n{}</ul>\n</section>",
         resource_list_items(&picks)
+    )
+}
+
+fn subject_links_html(ordered: &[&Rendered]) -> String {
+    let mut subjects: BTreeMap<&str, (&str, usize, BTreeSet<&str>)> = BTreeMap::new();
+    for item in ordered {
+        let entry =
+            subjects
+                .entry(&item.meta.subject)
+                .or_insert((&item.meta.subject, 0, BTreeSet::new()));
+        entry.1 += 1;
+        entry.2.insert(&item.meta.topic);
+    }
+    if subjects.is_empty() {
+        return String::new();
+    }
+    let mut items = String::new();
+    for (slug, (_, count, topics)) in &subjects {
+        let name = title_case_slug(slug);
+        let icon = if *slug == "mathematics" {
+            "&sum;".to_owned()
+        } else {
+            escape_html(
+                &name
+                    .chars()
+                    .next()
+                    .map(|ch| ch.to_uppercase().collect::<String>())
+                    .unwrap_or_default(),
+            )
+        };
+        let resource_word = if *count == 1 { "resource" } else { "resources" };
+        let topic_word = if topics.len() == 1 { "topic" } else { "topics" };
+        let topic_names: Vec<String> = topics.iter().map(|topic| title_case_slug(topic)).collect();
+        let topics_preview = escape_html(&topic_names.join(" · "));
+        items.push_str(&format!(
+            "<li><a class=\"subject-link\" href=\"/library/#subject-{slug}\"><span class=\"subject-link-icon\" aria-hidden=\"true\">{icon}</span><span class=\"subject-link-copy\"><span class=\"subject-link-name\">{name}</span><span class=\"subject-link-meta\">{count} {resource_word} in {} {topic_word}</span><span class=\"subject-link-topics\">{topics_preview}</span></span><span class=\"subject-link-arrow\" aria-hidden=\"true\">&rarr;</span></a></li>\n",
+            topics.len(),
+            slug = escape_attr(slug),
+            name = escape_html(&name),
+        ));
+    }
+    format!(
+        "<section class=\"browse-subjects\" aria-labelledby=\"browse-subjects-heading\">\n<div class=\"section-head\">\n<p class=\"eyebrow\">Bookshelves</p>\n<h2 id=\"browse-subjects-heading\">Browse by subject</h2>\n</div>\n<ul class=\"subject-links\">\n{items}</ul>\n</section>"
     )
 }
 
@@ -1354,7 +1435,7 @@ fn render_toc(toc: &[TocEntry]) -> String {
         ));
     }
     format!(
-        "<nav class=\"toc\" aria-label=\"Table of contents\">\n<details class=\"toc-details\">\n<summary>On this page</summary>\n<ol class=\"toc-list\">\n{items}</ol>\n</details>\n</nav>"
+        "<nav class=\"toc\" aria-label=\"Contents\">\n<details class=\"toc-details\">\n<summary>Contents</summary>\n<ol class=\"toc-list\">\n{items}</ol>\n</details>\n</nav>"
     )
 }
 
@@ -1375,7 +1456,7 @@ fn render_related(related: &[String], all: &[Rendered]) -> String {
         return String::new();
     }
     format!(
-        "<section class=\"related\" aria-labelledby=\"related-heading\">\n<h2 id=\"related-heading\">Related resources</h2>\n<ul class=\"related-list\">\n{items}</ul>\n</section>"
+        "<section class=\"related\" aria-labelledby=\"related-heading\">\n<h2 id=\"related-heading\">Further reading</h2>\n<ul class=\"related-list\">\n{items}</ul>\n</section>"
     )
 }
 
@@ -1419,6 +1500,54 @@ fn render_pager(current: &Rendered, all: &[Rendered]) -> String {
     out
 }
 
+fn book_nav_html(ordered: &[&Rendered], current_url: &str) -> String {
+    if ordered.is_empty() {
+        return String::new();
+    }
+    let mut grouped: BTreeMap<&str, BTreeMap<&str, Vec<&Rendered>>> = BTreeMap::new();
+    for item in ordered {
+        grouped
+            .entry(item.meta.subject.as_str())
+            .or_default()
+            .entry(item.meta.topic.as_str())
+            .or_default()
+            .push(*item);
+    }
+    let mut items = String::new();
+    for (subject, topics) in &grouped {
+        let mut topic_items = String::new();
+        for (topic, resources) in topics {
+            let mut lesson_items = String::new();
+            for item in resources {
+                let current = if item.meta.url == current_url {
+                    " aria-current=\"page\""
+                } else {
+                    ""
+                };
+                lesson_items.push_str(&format!(
+                    "<li><a href=\"{}\"{}>{}</a></li>\n",
+                    escape_attr(&item.meta.url),
+                    current,
+                    escape_html(&item.meta.title)
+                ));
+            }
+            topic_items.push_str(&format!(
+                "<li><span class=\"book-toc-topic-name\">{}</span>\n<ul class=\"book-toc-lessons\">\n{}</ul>\n</li>\n",
+                escape_html(&title_case_slug(topic)),
+                lesson_items
+            ));
+        }
+        items.push_str(&format!(
+            "<li><span class=\"book-toc-subject-name\">{}</span>\n<ul class=\"book-toc-topics\">\n{}</ul>\n</li>\n",
+            escape_html(&title_case_slug(subject)),
+            topic_items
+        ));
+    }
+    format!(
+        "<nav class=\"book-toc\" aria-label=\"Bookshelf contents\">\n<details class=\"book-toc-details\">\n<summary>Bookshelf contents</summary>\n<ul class=\"book-toc-list\">\n{items}</ul>\n</details>\n</nav>"
+    )
+}
+
 fn note_page_html(
     item: &Rendered,
     all: &[Rendered],
@@ -1451,6 +1580,7 @@ fn note_page_html(
             ("title", escape_html(&fm.title)),
             ("meta", meta),
             ("toc", render_toc(&item.toc)),
+            ("book_nav", book_nav_html(&library_order(all), &fm.url)),
             ("fragment", item.fragment.clone()),
             ("related", render_related(&fm.related, all)),
             ("pager", render_pager(item, all)),

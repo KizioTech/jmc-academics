@@ -48,7 +48,7 @@
     }
     var desktop = window.matchMedia("(min-width: 1000px)");
     function sync() {
-      var items = document.querySelectorAll("details.toc-details");
+      var items = document.querySelectorAll("details.toc-details, details.book-toc-details");
       for (var i = 0; i < items.length; i++) {
         var item = items[i];
         if (desktop.matches) {
